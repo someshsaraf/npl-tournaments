@@ -11,7 +11,7 @@ import { usePredictions } from '../hooks/usePredictions';
 import { predictionCategories } from '../data/predictions';
 import {
   TournamentBracketView,
-  TournamentPoolsView,
+  TournamentPlayersView,
   TournamentRulesView,
   TournamentScheduleView
 } from '../components/tournamentViews/TournamentViews';
@@ -24,7 +24,7 @@ import { RegisterButton, RegistrationBanner } from '../components/RegistrationBa
 import { isMatchOnCourt } from '../hooks/useSportLiveMatch';
 import { formatFixtureDate } from '../utils/tournament';
 
-type TabKey = 'schedule' | 'live' | 'pools' | 'knockouts' | 'predict' | 'recordings' | 'rules' | string;
+type TabKey = 'schedule' | 'live' | 'players' | 'knockouts' | 'predict' | 'recordings' | 'rules' | string;
 
 /** Extra sport-specific tabs (e.g. Badminton's Results and Stats). */
 export interface ExtraTab {
@@ -65,7 +65,7 @@ export default function TournamentHubPage({ sport, extraTabs = [] }: { sport: Sp
     ? [
         { key: 'schedule', label: 'Schedule' },
         { key: 'live', label: 'Live', ...(onCourt ? { badge: '●' } : {}) },
-        { key: 'pools', label: 'Pools' },
+        { key: 'players', label: 'Players' },
         { key: 'knockouts', label: 'Knockouts' },
         { key: 'predict', label: 'Predict', ...(votingOpen ? { badge: 'Vote' } : {}) },
         ...extraTabs.map((t) => ({ key: t.key, label: t.label })),
@@ -149,7 +149,7 @@ export default function TournamentHubPage({ sport, extraTabs = [] }: { sport: Sp
             )
           ) : null}
           {tab === 'live' ? <LiveView sport={sport} /> : null}
-          {tab === 'pools' && ctx ? <TournamentPoolsView ctx={ctx} live={live} /> : null}
+          {tab === 'players' && ctx ? <TournamentPlayersView ctx={ctx} /> : null}
           {tab === 'knockouts' && ctx ? <TournamentBracketView ctx={ctx} live={live} /> : null}
           {tab === 'predict' && tournament ? <PredictionsView sport={sport} published={tournament} /> : null}
           {tab === 'recordings' ? <RecordingsView sport={sport} /> : null}

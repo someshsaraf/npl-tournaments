@@ -146,6 +146,52 @@ export function TournamentScheduleView({ ctx, live }: { ctx: TournamentContext; 
 }
 
 /** Pool tables + each pool's matches. */
+/**
+ * Who's playing: every category with its players, pairs or teams — no pool
+ * split (pools are an organisers' detail until play starts).
+ */
+export function TournamentPlayersView({ ctx }: { ctx: TournamentContext }) {
+  const cats = ctx.tournament.categories
+    .map((c) => ({
+      id: c.id,
+      label: categoryLabel(c),
+      format: c.format,
+      entries: c.pools
+        .filter((p) => !p.listOnly)
+        .flatMap((p) => p.entries)
+        .sort((a, b) => a.name.localeCompare(b.name))
+    }))
+    .filter((c) => c.entries.length > 0);
+  if (cats.length === 0) return <Empty text="Players will appear here once the draw is published." />;
+  return (
+    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {cats.map((c) => (
+        <section key={c.id} className="rounded-2xl border border-line bg-white overflow-hidden">
+          <header className="flex items-center justify-between gap-2 px-4 py-3 bg-gradient-to-r from-emerald-700 to-emerald-600 text-white">
+            <h3 className="portal-display text-2xl tracking-wide leading-none">{c.label}</h3>
+            <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-100">
+              {c.entries.length} {c.format === 'doubles' ? 'pairs' : c.format === 'team' ? 'teams' : 'players'}
+            </span>
+          </header>
+          <ol className="divide-y divide-line">
+            {c.entries.map((e, i) => (
+              <li key={e.id} className="flex items-baseline gap-3 px-4 py-2">
+                <span className="w-5 shrink-0 text-right text-xs font-bold tabular-nums text-slate-400">{i + 1}</span>
+                <span className="min-w-0">
+                  <span className="block text-sm font-bold text-ink">{e.name}</span>
+                  {c.format === 'team' && e.players.length ? (
+                    <span className="block text-xs text-slate-500">{e.players.join(', ')}</span>
+                  ) : null}
+                </span>
+              </li>
+            ))}
+          </ol>
+        </section>
+      ))}
+    </div>
+  );
+}
+
 export function TournamentPoolsView({ ctx, live }: { ctx: TournamentContext; live: MatchState | null }) {
   // Entry lists (e.g. "Finalists") aren't pools — no table for them.
   const cats = ctx.tournament.categories
