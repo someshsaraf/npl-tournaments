@@ -326,6 +326,28 @@ export function poolName(index: number): string {
   return `Pool ${String.fromCharCode(65 + (index % 26))}${index >= 26 ? Math.floor(index / 26) + 1 : ''}`;
 }
 
+/**
+ * Set how many pools a category plays in (Setup → Pools). Existing pools keep
+ * their ids and entries; new ones start empty; entries from removed pools
+ * move to the last pool kept. One pool is named "Round robin", several
+ * "Pool A", "Pool B"…
+ */
+export function setPoolCount(cat: TournamentCategory, count: number): TournamentCategory {
+  const n = Math.max(1, Math.min(8, Math.trunc(count)));
+  const real = cat.pools.filter((p) => !p.listOnly);
+  const kept = real.slice(0, n).map((p) => ({ ...p, entries: [...p.entries] }));
+  while (kept.length < n) kept.push({ id: newId('p'), name: '', entries: [] });
+  const orphans = real.slice(n).flatMap((p) => p.entries);
+  kept[kept.length - 1].entries.push(...orphans);
+  const named = kept.map((p, i) => ({ ...p, name: n === 1 ? 'Round robin' : poolName(i) }));
+  return { ...cat, pools: [...named, ...cat.pools.filter((p) => p.listOnly)] };
+}
+
+/** Number of real (non list-only) pools; a category with none yet counts as one. */
+export function poolCount(cat: TournamentCategory): number {
+  return Math.max(1, cat.pools.filter((p) => !p.listOnly).length);
+}
+
 export function entryCount(cat: TournamentCategory): number {
   return cat.pools.reduce((n, p) => n + p.entries.length, 0);
 }

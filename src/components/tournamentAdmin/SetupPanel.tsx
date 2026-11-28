@@ -16,7 +16,7 @@ import {
   type TournamentFormat
 } from '../../data/tournament';
 import { describeTennisRules } from '../../utils/tennisScoring';
-import { buildCustomCategory, entryCount, syncCategories } from '../../utils/tournament';
+import { buildCustomCategory, entryCount, poolCount, setPoolCount, syncCategories } from '../../utils/tournament';
 import { Btn, Chip, CommitInput, ConfirmBtn, FieldLabel, Notice, Panel, inputBaseCls, inputCls } from './ui';
 
 const STAGE_ROWS: Array<{ key: keyof StageRules; label: string }> = [
@@ -102,7 +102,7 @@ export function SetupPanel({
 
       <Panel
         title="Categories"
-        subtitle="Quick picks: formats × divisions create categories like “Adults Singles”. Add custom categories (e.g. “Men's Singles <35”) below. Rename any category in place."
+        subtitle="Quick picks: formats × divisions create categories like “Adults Singles”. Add custom categories (e.g. “Men's Singles <35”) below. Rename any category in place, and choose how many pools it plays in: 1 pool is a single round robin; with more, each pool plays its own round robin (put players in pools on the Draw tab)."
       >
         <div className="space-y-3">
           <div>
@@ -205,6 +205,19 @@ function CategoryList({ t, onChange }: { t: Tournament; onChange: (next: Tournam
                   {TOURNAMENT_FORMATS.map((f) => (
                     <option key={f} value={f}>
                       {FORMAT_LABEL[f]}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={poolCount(c)}
+                  onChange={(e) => onChange({ ...t, categories: t.categories.map((x) => (x.id === c.id ? setPoolCount(x, Number(e.target.value)) : x)) })}
+                  className={`${inputBaseCls} py-1 w-44`}
+                  aria-label="Number of pools"
+                  title={fixtures > 0 ? 'Regenerate its fixtures on the Schedule tab after changing pools' : undefined}
+                >
+                  {[1, 2, 3, 4].map((n) => (
+                    <option key={n} value={n}>
+                      {n === 1 ? '1 pool (round robin)' : `${n} pools`}
                     </option>
                   ))}
                 </select>

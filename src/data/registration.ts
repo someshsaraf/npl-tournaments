@@ -397,10 +397,14 @@ export function describeSelection(config: RegistrationConfig, ids: string[]): st
 }
 
 /** "  priya   nair " → "priya nair" — how duplicate names are compared. */
-/** A player from the organisers' CSV (seed/{sport}-registrations.csv), offered when adding players in Teams & Draw. */
+/**
+ * A registered player for Teams & Draw: singles / doubles from their registration;
+ * Category and Level from the organisers' CSV (seed/{sport}-registrations.csv).
+ */
 export interface RosterPlayer {
   name: string;
-  group: 'kids' | 'women' | 'men';
+  /** From the CSV's Category column; kids also from their registration. Null when unknown. */
+  group: 'kids' | 'women' | 'men' | null;
   level: 'A' | 'B' | '';
   singles: boolean;
   doubles: boolean;

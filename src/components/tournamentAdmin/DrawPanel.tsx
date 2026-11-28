@@ -6,12 +6,13 @@ import {
   type TournamentFormat,
   type Tournament,
   type TournamentCategory,
+  type KnockoutStart,
   type TournamentEntry,
   type TournamentPool
 } from '../../data/tournament';
 import { buildEntry, newId, resolvedKnockoutStart } from '../../utils/tournament';
 import { isRegistrationKey, normalizeName, type RosterPlayer } from '../../data/registration';
-import { Btn, ConfirmBtn, Notice, Panel, inputCls } from './ui';
+import { Btn, Notice, Panel, inputCls } from './ui';
 
 /** buildEntry's hard cap on team size. */
 const TEAM_HARD_MAX = 8;
@@ -27,17 +28,51 @@ const countLabel = (format: TournamentFormat, n: number) => `${n} ${NOUN[format]
 /** Every entry in a category, whatever pools it was split into. */
 const entriesOf = (cat: TournamentCategory) => cat.pools.filter((p) => !p.listOnly).flatMap((p) => p.entries);
 
-type Finish = 'none' | 'final' | 'semifinal';
-const FINISH: Record<Finish, { label: string; qualifiers: number }> = {
-  none: { label: 'Round robin decides — top of the table wins', qualifiers: 1 },
-  final: { label: 'Top 2 play a final', qualifiers: 2 },
-  semifinal: { label: 'Top 4 play semifinals, then a final', qualifiers: 4 }
-};
+type FinishOption = { key: string; label: string; qualifiers: number; start: Exclude<KnockoutStart, 'auto'> };
+
+const STAGE_FOR: Array<[number, Exclude<KnockoutStart, 'auto' | 'none'>, string]> = [
+  [2, 'final', 'a final'],
+  [4, 'semifinal', 'semifinals, then a final'],
+  [8, 'quarterfinal', 'quarterfinals, semifinals and a final']
+];
+
+/** What happens after the pool stage, for a category with `pools` pools. */
+function finishOptions(pools: number): FinishOption[] {
+  if (pools <= 1) {
+    return [
+      { key: 'none', label: 'Round robin decides — top of the table wins', qualifiers: 1, start: 'none' },
+      { key: 'q2', label: 'Top 2 play a final', qualifiers: 2, start: 'final' },
+      { key: 'q4', label: 'Top 4 play semifinals, then a final', qualifiers: 4, start: 'semifinal' }
+    ];
+  }
+  const out: FinishOption[] = [{ key: 'none', label: 'No knockout — pool tables only', qualifiers: 1, start: 'none' }];
+  for (const q of [1, 2]) {
+    const total = pools * q;
+    const stage = STAGE_FOR.find(([size]) => total <= size);
+    if (!stage) continue;
+    const byes = stage[0] - total;
+    out.push({
+      key: `q${q}`,
+      label: `${q === 1 ? 'Pool winners' : `Top ${q} of each pool`} play ${stage[2]}${byes ? ` (${byes} bye${byes === 1 ? '' : 's'})` : ''}`,
+      qualifiers: q,
+      start: stage[1]
+    });
+  }
+  return out;
+}
+
+/** The pools a category's entries live in; a category with none yet gets one empty round robin. */
+function poolsOf(cat: TournamentCategory): TournamentPool[] {
+  const real = cat.pools.filter((p) => !p.listOnly);
+  return real.length ? real : [{ id: newId('p'), name: 'Round robin', entries: [] }];
+}
+
+const rrMatches = (n: number) => (n * (n - 1)) / 2;
 
 /**
- * Who plays in each category. Every category is one round robin (everyone
- * plays everyone), stored as a single pool so fixtures and tables work as
- * before; the Team Championship's teams are added after the chit draw.
+ * Who plays in each category, pool by pool. The number of pools is set on
+ * the Setup tab (1 = a single round robin); each pool plays its own round
+ * robin. The Team Championship's teams are added after the chit draw.
  */
 export function DrawPanel({
   t,
@@ -59,7 +94,10 @@ export function DrawPanel({
     .sort((a, b) => a.name.localeCompare(b.name))
     .map((p) => ({
       name: p.name,
-      note: [p.group === 'kids' ? 'Kid' : `${p.group === 'women' ? 'Women' : 'Men'}${p.level ? ` ${p.level}` : ''}`, singlesIn.get(normalizeName(p.name))]
+      note: [
+        [p.group ? GROUP_LABEL[p.group] : '', p.level].filter(Boolean).join(' ') || 'not in CSV',
+        singlesIn.get(normalizeName(p.name))
+      ]
         .filter(Boolean)
         .join(' · ')
     }));
@@ -84,13 +122,28 @@ export function DrawPanel({
   );
   const hasFixtures = t.fixtures.some((f) => f.categoryId === cat.id);
   const allEntryIds = cat.pools.flatMap((p) => p.entries.map((e) => e.id));
+  const poolOfEntry = new Map(cat.pools.flatMap((p) => p.entries.map((e) => [e.id, p.id] as const)));
+  const movedBetweenPools = t.fixtures.some(
+    (f) =>
+      f.categoryId === cat.id &&
+      f.stage === 'pool' &&
+      [f.sideA, f.sideB].some((sd) => sd.kind === 'entry' && poolOfEntry.has(sd.entryId) && poolOfEntry.get(sd.entryId) !== f.poolId)
+  );
+  const poolIds = new Set(cat.pools.map((p) => p.id));
+  const fixturesInMissingPool = t.fixtures.some((f) => f.categoryId === cat.id && f.poolId && !poolIds.has(f.poolId));
   const drawChangedSinceFixtures =
     hasFixtures &&
-    (allEntryIds.some((id) => !fixtureEntryIds.has(id)) || [...fixtureEntryIds].some((id) => !allEntryIds.includes(id)));
+    (allEntryIds.some((id) => !fixtureEntryIds.has(id)) ||
+      [...fixtureEntryIds].some((id) => !allEntryIds.includes(id)) ||
+      movedBetweenPools ||
+      fixturesInMissingPool);
 
   return (
     <div className="space-y-6">
-      <Panel title="Players by category" subtitle="Every category is a round robin — everyone plays everyone. Click a category to edit it.">
+      <Panel
+        title="Players by category"
+        subtitle="Each pool is a round robin — everyone in it plays everyone else. Set the number of pools per category on the Setup tab. Click a category to edit it."
+      >
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {t.categories.map((c) => (
             <CategoryCard key={c.id} cat={c} active={c.id === cat.id} onSelect={() => setCategoryId(c.id)} />
@@ -100,26 +153,17 @@ export function DrawPanel({
 
       {drawChangedSinceFixtures ? (
         <Notice tone="warn">
-          The players in {categoryLabel(cat)} changed after fixtures were generated. Regenerate its fixtures on the
-          Schedule tab so everyone is scheduled.
+          The players or pools in {categoryLabel(cat)} changed after fixtures were generated. Regenerate its fixtures
+          on the Schedule tab so everyone is scheduled in the right pool.
         </Notice>
       ) : null}
 
-      <RoundRobinEditor
-        cat={cat}
-        choices={cat.format === 'singles' ? singlesChoices : []}
-        onChange={setCat}
-        onCombine={(next) =>
-          onChange({
-            ...t,
-            categories: t.categories.map((c) => (c.id === next.id ? next : c)),
-            fixtures: t.fixtures.filter((f) => f.categoryId !== next.id)
-          })
-        }
-      />
+      <PoolsEditor cat={cat} choices={cat.format === 'singles' ? singlesChoices : []} onChange={setCat} />
     </div>
   );
 }
+
+const GROUP_LABEL = { kids: 'Kid', women: 'Women', men: 'Men' } as const;
 
 /** A registered player offered in the singles "Add player" dropdown; note = level and any singles category they're in. */
 type Choice = { name: string; note: string };
@@ -165,104 +209,134 @@ function CategoryCard({ cat, active, onSelect }: { cat: TournamentCategory; acti
       ) : entries.length === 0 ? (
         <p className="text-xs text-slate-500">No {NOUN[cat.format][1]} yet</p>
       ) : (
-        <ul className="space-y-0.5">
-          {entries.map((e) => (
-            <li key={e.id} className="text-sm text-slate-200 leading-snug">
-              {e.name}
-              {cat.format === 'team' && e.players.length ? (
-                <span className="block text-[11px] text-slate-400">{e.players.join(', ')}</span>
-              ) : null}
-            </li>
-          ))}
-        </ul>
+        poolsOf(cat).map((pool, _i, all) => (
+          <div key={pool.id} className="space-y-0.5">
+            {all.length > 1 ? (
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                {pool.name} · {pool.entries.length}
+              </p>
+            ) : null}
+            <ul className="space-y-0.5">
+              {pool.entries.map((e) => (
+                <li key={e.id} className="text-sm text-slate-200 leading-snug">
+                  {e.name}
+                  {cat.format === 'team' && e.players.length ? (
+                    <span className="block text-[11px] text-slate-400">{e.players.join(', ')}</span>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))
       )}
     </button>
   );
 }
 
-/** Add, edit and remove a category's entries, and choose how it finishes. */
-function RoundRobinEditor({
+/** Add, edit, remove and move a category's entries pool by pool, and choose how it finishes. */
+function PoolsEditor({
   cat,
   choices,
-  onChange,
-  onCombine
+  onChange
 }: {
   cat: TournamentCategory;
   choices: Choice[];
   onChange: (c: TournamentCategory) => void;
-  onCombine: (c: TournamentCategory) => void;
 }) {
   const label = categoryLabel(cat);
-  const realPools = cat.pools.filter((p) => !p.listOnly);
-  const entries = entriesOf(cat);
+  const pools = poolsOf(cat);
+  const many = pools.length > 1;
+  const entries = pools.flatMap((p) => p.entries);
   const n = entries.length;
-  const matches = (n * (n - 1)) / 2;
+  const matches = pools.reduce((sum, p) => sum + rrMatches(p.entries.length), 0);
 
-  // Single round-robin group; reuse the existing one so fixture links survive.
-  const group: TournamentPool = realPools[0] ?? { id: newId('p'), name: 'Round robin', entries: [] };
-  const setEntries = (next: TournamentEntry[]) =>
-    onChange({ ...cat, pools: [{ ...group, name: 'Round robin', entries: next }, ...cat.pools.filter((p) => p.listOnly)] });
+  // Reuse existing pool ids so fixture links survive edits.
+  const setPools = (next: TournamentPool[]) => onChange({ ...cat, pools: [...next, ...cat.pools.filter((p) => p.listOnly)] });
+  const setPoolEntries = (poolId: string, next: TournamentEntry[]) =>
+    setPools(pools.map((p) => (p.id === poolId ? { ...p, entries: next } : p)));
+  const moveEntry = (entry: TournamentEntry, toPoolId: string) =>
+    setPools(
+      pools.map((p) =>
+        p.id === toPoolId
+          ? { ...p, entries: [...p.entries.filter((e) => e.id !== entry.id), entry] }
+          : { ...p, entries: p.entries.filter((e) => e.id !== entry.id) }
+      )
+    );
 
+  const options = finishOptions(pools.length);
   const start = resolvedKnockoutStart(cat);
-  const finish: Finish = start === 'final' ? 'final' : start === 'none' ? 'none' : 'semifinal';
-  const setFinish = (f: Finish) => onChange({ ...cat, qualifiersPerPool: FINISH[f].qualifiers, knockoutStart: f });
+  const current =
+    options.find((o) => o.start === start && o.qualifiers === cat.qualifiersPerPool) ??
+    options.find((o) => o.start === start) ??
+    options[0];
+  const smallestPool = Math.min(...pools.map((p) => p.entries.length));
+  // Players already in this category (any pool) aren't offered again.
+  const freeChoices = choices.filter((c) => !entries.some((e) => e.players.some((pl) => normalizeName(pl) === normalizeName(c.name))));
 
   return (
     <Panel
       title={label}
-      subtitle={`Round robin · ${countLabel(cat.format, n)}${n >= 2 ? ` · ${matches} match${matches === 1 ? '' : 'es'}` : ''}`}
+      subtitle={`${many ? `${pools.length} pools, a round robin in each` : 'Round robin'} · ${countLabel(cat.format, n)}${
+        matches ? ` · ${matches} match${matches === 1 ? '' : 'es'} before any knockout` : ''
+      }`}
     >
-      {realPools.length > 1 ? (
-        <Notice tone="warn">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="mr-auto">
-              {label} is still split into {realPools.length} pools. Combine them into one round robin (its fixtures are
-              cleared — regenerate them on the Schedule tab).
-            </span>
-            <ConfirmBtn
-              small
-              tone="primary"
-              onConfirm={() =>
-                onCombine({ ...cat, pools: [{ ...realPools[0], name: 'Round robin', entries }, ...cat.pools.filter((p) => p.listOnly)] })
-              }
-              confirmLabel="Combine + clear fixtures?"
-            >
-              Combine into one round robin
-            </ConfirmBtn>
-          </div>
-        </Notice>
-      ) : null}
-
       {cat.format === 'team' && n === 0 ? (
         <Notice tone="warn">
           Teams will be formed by chit draw. After the draw, add each team here with its name and players.
         </Notice>
       ) : null}
 
-      <ul className="space-y-1.5">
-        {entries.map((entry) => (
-          <EntryRow
-            key={entry.id}
-            format={cat.format}
-            entry={entry}
-            onSave={(next) => setEntries(entries.map((e) => (e.id === entry.id ? next : e)))}
-            onRemove={() => setEntries(entries.filter((e) => e.id !== entry.id))}
-          />
+      <div className={many ? 'grid gap-4 lg:grid-cols-2' : ''}>
+        {pools.map((pool) => (
+          <div key={pool.id} className={many ? 'rounded-xl border border-slate-700 bg-slate-950/40 p-3 space-y-2' : 'space-y-2'}>
+            {many ? (
+              <p className="flex items-baseline justify-between gap-2">
+                <span className="font-black text-slate-100">{pool.name}</span>
+                <span className="text-[11px] text-slate-400">
+                  {countLabel(cat.format, pool.entries.length)}
+                  {pool.entries.length >= 2 ? ` · ${rrMatches(pool.entries.length)} matches` : ''}
+                </span>
+              </p>
+            ) : null}
+            <ul className="space-y-1.5">
+              {pool.entries.map((entry) => (
+                <EntryRow
+                  key={entry.id}
+                  format={cat.format}
+                  entry={entry}
+                  pools={many ? pools.map((p) => ({ id: p.id, name: p.name })) : undefined}
+                  poolId={pool.id}
+                  onMove={(toPoolId) => moveEntry(entry, toPoolId)}
+                  onSave={(next) => setPoolEntries(pool.id, pool.entries.map((e) => (e.id === entry.id ? next : e)))}
+                  onRemove={() => setPoolEntries(pool.id, pool.entries.filter((e) => e.id !== entry.id))}
+                />
+              ))}
+            </ul>
+            <AddEntryForm
+              format={cat.format}
+              label={many ? `to ${pool.name}` : undefined}
+              choices={freeChoices}
+              onAdd={(entry) => setPoolEntries(pool.id, [...pool.entries, entry])}
+            />
+          </div>
         ))}
-      </ul>
-      <AddEntryForm
-        format={cat.format}
-        // Players already in this category aren't offered again.
-        choices={choices.filter((c) => !entries.some((e) => e.players.some((pl) => normalizeName(pl) === normalizeName(c.name))))}
-        onAdd={(entry) => setEntries([...entries, entry])}
-      />
+      </div>
 
       <label className="flex flex-wrap items-center gap-2 text-sm text-slate-300 border-t border-slate-800 pt-4">
-        <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">After the round robin</span>
-        <select value={finish} onChange={(e) => setFinish(e.target.value as Finish)} className={`${inputCls} sm:w-auto`}>
-          {(Object.keys(FINISH) as Finish[]).map((f) => (
-            <option key={f} value={f} disabled={f !== 'none' && n > 0 && n < FINISH[f].qualifiers}>
-              {FINISH[f].label}
+        <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+          After the {many ? 'pools' : 'round robin'}
+        </span>
+        <select
+          value={current.key}
+          onChange={(e) => {
+            const o = options.find((x) => x.key === e.target.value) ?? options[0];
+            onChange({ ...cat, qualifiersPerPool: o.qualifiers, knockoutStart: o.start });
+          }}
+          className={`${inputCls} sm:w-auto`}
+        >
+          {options.map((o) => (
+            <option key={o.key} value={o.key} disabled={o.start !== 'none' && n > 0 && smallestPool > 0 && smallestPool < o.qualifiers}>
+              {o.label}
             </option>
           ))}
         </select>
@@ -274,11 +348,18 @@ function RoundRobinEditor({
 function EntryRow({
   format,
   entry,
+  pools,
+  poolId,
+  onMove,
   onSave,
   onRemove
 }: {
   format: TournamentFormat;
   entry: TournamentEntry;
+  /** Set when the category has several pools: offers "move to another pool". */
+  pools?: Array<{ id: string; name: string }>;
+  poolId?: string;
+  onMove?: (toPoolId: string) => void;
   onSave: (e: TournamentEntry) => void;
   onRemove: () => void;
 }) {
@@ -312,6 +393,21 @@ function EntryRow({
           </p>
         ) : null}
       </div>
+      {pools && onMove ? (
+        <select
+          value={poolId}
+          onChange={(e) => onMove(e.target.value)}
+          className="rounded-md border border-slate-700 bg-slate-900 px-1.5 py-0.5 text-[11px] text-slate-300"
+          aria-label={`Move ${entry.name} to another pool`}
+          title="Move to another pool"
+        >
+          {pools.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+            </option>
+          ))}
+        </select>
+      ) : null}
       <button type="button" onClick={() => setEditing(true)} className="text-slate-400 hover:text-white p-1" aria-label={`Edit ${entry.name}`}>
         <Pencil className="size-3.5" />
       </button>
@@ -324,10 +420,13 @@ function EntryRow({
 
 function AddEntryForm({
   format,
+  label,
   choices,
   onAdd
 }: {
   format: TournamentFormat;
+  /** e.g. "to Pool A". */
+  label?: string;
   choices: Choice[];
   onAdd: (e: TournamentEntry) => void;
 }) {
@@ -340,6 +439,7 @@ function AddEntryForm({
         className="w-full rounded-lg border border-dashed border-slate-700 py-1.5 text-xs font-bold text-slate-400 hover:text-lime-300 hover:border-lime-400/50"
       >
         + Add {format === 'team' ? 'team' : format === 'doubles' ? 'pair' : 'player'}
+        {label ? ` ${label}` : ''}
       </button>
     );
   }

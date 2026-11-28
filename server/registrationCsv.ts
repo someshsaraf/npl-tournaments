@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { normalizeName, type PlayerGender, type RegistrationKey, type RosterPlayer } from '../src/data/registration.js';
+import { normalizeName, type PlayerGender, type RegistrationKey } from '../src/data/registration.js';
 
 /**
  * Men/Women for registered players, read from the organisers' CSV at
@@ -11,58 +11,52 @@ import { normalizeName, type PlayerGender, type RegistrationKey, type RosterPlay
  */
 export function gendersFromCsv(sport: RegistrationKey): Map<string, PlayerGender> {
   const out = new Map<string, PlayerGender>();
-  for (const p of rosterFromCsv(sport, true)) {
-    if (p.group !== 'kids') out.set(normalizeName(p.name), p.group === 'women' ? 'f' : 'm');
+  for (const [key, p] of playerInfoFromCsv(sport, true)) {
+    if (p.group === 'women' || p.group === 'men') out.set(key, p.group === 'women' ? 'f' : 'm');
   }
   if (out.size) console.log(`${sport}: Men/Women for ${out.size} player(s) from the seed CSV`);
   return out;
 }
 
+export interface CsvPlayerInfo {
+  group: 'kids' | 'women' | 'men' | null;
+  level: 'A' | 'B' | '';
+}
+
 /**
- * Every player in seed/{sport}-registrations.csv: Kids / Women / Men (from the
- * "Category" column, or the age group for kids), Level A/B, and whether they
- * entered singles / doubles. Read fresh on each call, so a replaced CSV
- * shows up without a restart. Admin-only (api/registration-roster.ts).
+ * Category (Men / Women / Kid) and Level (A / B) per player from
+ * seed/{sport}-registrations.csv, keyed by normalizeName. Only those two
+ * columns are used — who entered singles / doubles comes from the stored
+ * registrations. Read fresh on each call, so a replaced CSV shows up
+ * without a restart.
  */
-export function rosterFromCsv(sport: RegistrationKey, quiet = false): RosterPlayer[] {
+export function playerInfoFromCsv(sport: RegistrationKey, quiet = false): Map<string, CsvPlayerInfo> {
+  const out = new Map<string, CsvPlayerInfo>();
   const file = resolve(process.env.SEED_DIR || 'seed', `${sport}-registrations.csv`);
-  if (!existsSync(file)) return [];
+  if (!existsSync(file)) return out;
   const rows = parseCsv(readFileSync(file, 'utf8'));
   const header = (rows.shift() ?? []).map((h) => h.trim().toLowerCase());
   const col = (...names: string[]) => header.findIndex((h) => names.includes(h));
   const nameCol = col('name');
   const groupCol = col('category', 'gender');
-  const ageCol = col('age group');
   const levelCol = col('level');
-  const singlesCol = col('singles');
-  const doublesCol = col('doubles');
-  if (nameCol < 0 || groupCol < 0) {
-    if (!quiet) console.warn(`${file}: needs a "Name" and a "Category" (Men / Women / Kid) column — ignored.`);
-    return [];
+  if (nameCol < 0 || (groupCol < 0 && levelCol < 0)) {
+    if (!quiet) console.warn(`${file}: needs a "Name" column and a "Category" or "Level" column — ignored.`);
+    return out;
   }
-  const yes = (r: string[], c: number) => c >= 0 && /^(yes|y|true|1|x|✓)$/i.test((r[c] ?? '').trim());
-  const out: RosterPlayer[] = [];
   for (const r of rows) {
-    const name = (r[nameCol] ?? '').trim().replace(/\s+/g, ' ');
+    const name = (r[nameCol] ?? '').trim();
     if (!name) continue;
-    const g = (r[groupCol] ?? '').trim().toLowerCase();
-    const age = ageCol >= 0 ? (r[ageCol] ?? '').toLowerCase() : '';
-    const group = /^(kid|kids|child|junior)$/.test(g) || /kid/.test(age)
+    const g = groupCol >= 0 ? (r[groupCol] ?? '').trim().toLowerCase() : '';
+    const group = /^(kid|kids|child|junior)$/.test(g)
       ? 'kids'
       : /^(women|woman|female|f)$/.test(g)
         ? 'women'
         : /^(men|man|male|m)$/.test(g)
           ? 'men'
           : null;
-    if (!group) continue;
     const lv = levelCol >= 0 ? (r[levelCol] ?? '').trim().toUpperCase() : '';
-    out.push({
-      name,
-      group,
-      level: lv === 'A' || lv === 'B' ? lv : '',
-      singles: singlesCol < 0 || yes(r, singlesCol),
-      doubles: doublesCol < 0 || yes(r, doublesCol)
-    });
+    out.set(normalizeName(name), { group, level: lv === 'A' || lv === 'B' ? lv : '' });
   }
   return out;
 }
