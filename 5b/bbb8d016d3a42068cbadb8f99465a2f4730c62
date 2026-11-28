@@ -1,0 +1,49 @@
+api/predictions.ts
+  s_817f7292661c84::t_081526594266f8 7,10,23-25,57-58
+  s_817f7292661c84::t_44e7bd8b181d16 28-29,80,89
+  s_817f7292661c84::t_b14cae47aa5752 5-6,52
+src/hooks/usePredictions.ts
+  s_817f7292661c84::t_3a284b97e698e3 62
+  s_817f7292661c84::t_2172d42295c8e0 35-42,47
+  s_817f7292661c84::t_081526594266f8 4-11,18-19,45,55,59
+src/components/tournament/PredictionsView.tsx
+  s_817f7292661c84::t_b14cae47aa5752 4-5,104-105,167
+  s_817f7292661c84::t_1a3ee8556e9fc1 15-18,70,72,90,128-129,260
+  s_817f7292661c84::t_2172d42295c8e0 43,79-84
+  s_817f7292661c84::t_df9b7f54085531 110-114
+  s_817f7292661c84::t_3a284b97e698e3 1,44-45
+src/pages/AdminTournamentPage.tsx
+  s_817f7292661c84::t_3a284b97e698e3 145
+src/pages/TournamentHubPage.tsx
+  s_817f7292661c84::t_164d61a2ceb546 10,55-58,75,135
+  s_817f7292661c84::t_3a284b97e698e3 50,52-53,83,160
+  s_817f7292661c84::t_b6e7fc5a0f047b 25
+src/components/tournamentAdmin/PredictionsPanel.tsx
+  s_817f7292661c84::t_b14cae47aa5752 90
+  s_817f7292661c84::t_44e7bd8b181d16 62
+  s_817f7292661c84::t_f6c220ef63f0d2 5,7,12-13,16,23-25,27-30,41-50,52-54,86,99-103,112,123-132
+  s_817f7292661c84::t_d548873d1b774e 72-80
+src/components/RegistrationBanner.tsx
+  s_817f7292661c84::t_164d61a2ceb546 622-623
+  s_817f7292661c84::t_2172d42295c8e0 15-17,620-621,643
+src/data/predictions.ts
+  s_817f7292661c84::t_081526594266f8 13-17,33,38,79-81,148-179
+  s_817f7292661c84::t_b14cae47aa5752 40-42,45-46,49-52
+  s_817f7292661c84::t_8defbf9ddb2823 39
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "5bbbb8d016d3a42068cbadb8f99465a2f4730c62",
+  "prompts": {},
+  "sessions": {
+    "s_817f7292661c84": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "74f2b191-ef87-4df8-b61c-05c66d09126e",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Somesh Saraf <somesh.saraf@gmail.com>"
+    }
+  }
+}
