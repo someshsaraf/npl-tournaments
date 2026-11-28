@@ -1,8 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { CheckCircle2, Home, Lock, Vote } from 'lucide-react';
 import {
+  VILLA_MAX,
+  VILLA_MIN,
   normalizeVilla,
-  predictionCategories,
   type PredictionCategory,
   type PredictionSport
 } from '../../data/predictions';
@@ -11,7 +12,10 @@ import { usePredictions } from '../../hooks/usePredictions';
 const VILLA_KEY = 'npl:predictions:villa';
 const votedKey = (sport: string) => `npl:predictions:voted:${sport}`;
 
-/** { [categoryId]: { villa, pick } } — what this device voted, so it can show "You voted". */
+/**
+ * { ["categoryId:villa"]: { villa, pick } } — votes cast from this device, so it can show "You voted"
+ * for the villa entered. (Older entries are keyed by category id alone.)
+ */
 type Voted = Record<string, { villa: string; pick: string }>;
 
 function load<T>(key: string, fallback: T): T {
@@ -36,9 +40,9 @@ function save(key: string, value: unknown) {
  * category — and everyone sees the live vote meter. Villa numbers go to
  * the server only; this page shows counts.
  */
-export function PredictionsView({ sport, published }: { sport: PredictionSport; published: unknown }) {
-  const categories = useMemo(() => predictionCategories(published), [published]);
-  const { tallies, open } = usePredictions(sport);
+export function PredictionsView({ sport, heading }: { sport: PredictionSport; heading?: boolean }) {
+  // The ballot is copied from the draw when voting opens — no published schedule needed.
+  const { tallies, open, ballot: categories } = usePredictions(sport);
   const [villa, setVilla] = useState(() => {
     try {
       return localStorage.getItem(VILLA_KEY) ?? '';
@@ -63,20 +67,27 @@ export function PredictionsView({ sport, published }: { sport: PredictionSport; 
     );
   }
 
+  const villaNo = normalizeVilla(villa);
   const onVoted = (categoryId: string, villaNo: string, pick: string) => {
-    const next = { ...voted, [categoryId]: { villa: villaNo, pick } };
+    const next = { ...voted, [`${categoryId}:${villaNo}`]: { villa: villaNo, pick } };
     setVoted(next);
     save(votedKey(sport), next);
   };
 
   return (
     <div className="space-y-4">
+      {heading ? (
+        <div className="flex items-center gap-2">
+          <Vote className="size-5 text-emerald-600" aria-hidden />
+          <h2 className="portal-display text-3xl text-ink tracking-wide leading-none">Predict the champions</h2>
+        </div>
+      ) : null}
       {anyOpen ? (
         <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 sm:p-5 space-y-3">
           <div className="space-y-1">
             <p className="text-sm font-black text-ink">Who will win? Cast your villa's prediction.</p>
             <p className="text-xs text-slate-600">
-              One vote per villa in each category. Votes can't be changed — if someone voted for your villa by mistake,
+              One vote per villa number in each category. Votes can't be changed — if someone voted for your villa by mistake,
               tell an organiser.
             </p>
           </div>
@@ -90,11 +101,17 @@ export function PredictionsView({ sport, published }: { sport: PredictionSport; 
                 setVilla(e.target.value);
                 save(VILLA_KEY, e.target.value);
               }}
-              placeholder="e.g. 101"
+              placeholder={`${VILLA_MIN}–${VILLA_MAX}`}
+              inputMode="numeric"
               maxLength={12}
               autoComplete="off"
               className="w-32 rounded-lg border border-emerald-300 bg-white px-3 py-2 text-sm font-bold text-ink focus:outline-none focus:ring-2 focus:ring-emerald-400"
             />
+            {villa.trim() && !villaNo ? (
+              <span className="text-xs font-semibold text-rose-600">
+                Villa numbers are {VILLA_MIN} to {VILLA_MAX}.
+              </span>
+            ) : null}
           </label>
         </div>
       ) : null}
@@ -108,7 +125,8 @@ export function PredictionsView({ sport, published }: { sport: PredictionSport; 
             counts={tallies[c.id] ?? {}}
             isOpen={open.has(c.id)}
             villa={villa}
-            mine={voted[c.id]}
+            // Only the villa entered counts: one phone can vote for several villas.
+            mine={villaNo ? (voted[`${c.id}:${villaNo}`] ?? (voted[c.id]?.villa === villaNo ? voted[c.id] : undefined)) : undefined}
             onVoted={onVoted}
           />
         ))}
@@ -146,7 +164,7 @@ function CategoryMeter({
   const submit = async () => {
     if (!pick) return;
     if (!villaNo) {
-      setError('Enter your villa number above first.');
+      setError(villa.trim() ? `Villa numbers are ${VILLA_MIN} to ${VILLA_MAX} — check the number above.` : 'Enter your villa number above first.');
       return;
     }
     setBusy(true);
@@ -239,7 +257,7 @@ function CategoryMeter({
       </ul>
 
       {mine ? (
-        <p className="text-xs font-semibold text-emerald-700">Villa {mine.villa} voted from this phone.</p>
+        <p className="text-xs font-semibold text-emerald-700">Villa {mine.villa} has voted.</p>
       ) : canVote ? (
         <div className="flex flex-wrap items-center gap-2">
           <button

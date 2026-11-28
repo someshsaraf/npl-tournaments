@@ -142,7 +142,7 @@ export default function AdminTournamentPage({ sport }: { sport: Sport }) {
           {tab === 'publish' ? (
             <PublishPanel draft={working} published={published} dirty={dirty || !draft} onReset={update} />
           ) : null}
-          {tab === 'predictions' ? <PredictionsPanel sport={sport} published={published} /> : null}
+          {tab === 'predictions' ? <PredictionsPanel sport={sport} draft={working} /> : null}
           {tab === 'winners' ? <PastWinnersPanel t={working} /> : null}
           {tab === 'live' ? <LivePanel sport={sport} published={published} ctx={publishedCtx} live={live} /> : null}
         </>

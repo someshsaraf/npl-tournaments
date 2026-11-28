@@ -12,6 +12,9 @@ import {
   type RegistrationKey
 } from '../data/registration';
 import { useRegisteredCount, type RegisteredStats } from '../hooks/useRegisteredCount';
+import { shownBallot, usePredictions } from '../hooks/usePredictions';
+import { isPredictionSport } from '../data/predictions';
+import { PredictionsView } from './tournament/PredictionsView';
 import { TournamentDates } from './TournamentDates';
 
 /**
@@ -614,6 +617,10 @@ export function RegisterButton({ config, slug }: { config: RegistrationConfig; s
 export function RegistrationBanner({ config, slug, sport }: { config: RegistrationConfig; slug: string; sport: RegistrationKey }) {
   const open = registrationOpen(config);
   const stats = useRegisteredCount(sport);
+  const voteSport = isPredictionSport(sport) ? sport : null;
+  // Once voting starts, this space shows the categories and players/pairs to vote for.
+  const predictions = usePredictions(voteSport);
+  const voting = voteSport !== null && shownBallot(predictions).length > 0;
   const who = `${groupsOf(config).join(' and ')} · Singles & Doubles`;
   const closes = closesLabel(config);
 
@@ -633,7 +640,7 @@ export function RegistrationBanner({ config, slug, sport }: { config: Registrati
           <RegisteredCount stats={stats} open={false} />
           <TournamentDates weekends={config.weekends} />
         </div>
-        <RegisteredPlayers config={config} stats={stats} />
+        {voting && voteSport ? <PredictionsView sport={voteSport} heading /> : <RegisteredPlayers config={config} stats={stats} />}
       </div>
     );
   }

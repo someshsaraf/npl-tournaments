@@ -7,8 +7,7 @@ import { HubTabs, SportHero } from '../components/SportHero';
 import { LiveView } from '../components/tournament/LiveView';
 import { RecordingsView } from '../components/tournament/RecordingsView';
 import { PredictionsView } from '../components/tournament/PredictionsView';
-import { usePredictions } from '../hooks/usePredictions';
-import { predictionCategories } from '../data/predictions';
+import { shownBallot, usePredictions } from '../hooks/usePredictions';
 import {
   TournamentBracketView,
   TournamentPlayersView,
@@ -23,6 +22,7 @@ import { useRegistrations } from '../hooks/useRegistrations';
 import { RegisterButton, RegistrationBanner } from '../components/RegistrationBanner';
 import { isMatchOnCourt } from '../hooks/useSportLiveMatch';
 import { formatFixtureDate } from '../utils/tournament';
+import { registrationOpen } from '../data/registration';
 
 type TabKey = 'schedule' | 'live' | 'players' | 'knockouts' | 'predict' | 'recordings' | 'rules' | string;
 
@@ -47,10 +47,15 @@ export default function TournamentHubPage({ sport, extraTabs = [] }: { sport: Sp
   const onCourt = isMatchOnCourt(live);
   const [tab, setTab] = useState<TabKey>('schedule');
   const predictions = usePredictions(sport);
+  // Voting runs off its own ballot, so it can open before the schedule is published.
   const votingOpen = useMemo(
-    () => predictionCategories(tournament).some((c) => predictions.open.has(c.id)),
-    [tournament, predictions.open]
+    () => predictions.ballot.some((c) => predictions.open.has(c.id)),
+    [predictions.ballot, predictions.open]
   );
+  // While registration is closed the banner above hosts voting (in place of "Who's playing"),
+  // so the Predict tab and the "Vote now" button would only repeat it.
+  const votingInBanner = !!registration && !registrationOpen(registration) && shownBallot(predictions).length > 0;
+  const hasBallot = predictions.ballot.length > 0 && !votingInBanner;
 
   const dateRange = useMemo(() => {
     const dates = (tournament?.fixtures ?? []).map((f) => f.date).filter(Boolean).sort();
@@ -67,7 +72,7 @@ export default function TournamentHubPage({ sport, extraTabs = [] }: { sport: Sp
         { key: 'live', label: 'Live', ...(onCourt ? { badge: '●' } : {}) },
         { key: 'players', label: 'Players' },
         { key: 'knockouts', label: 'Knockouts' },
-        { key: 'predict', label: 'Predict', ...(votingOpen ? { badge: 'Vote' } : {}) },
+        ...(votingInBanner ? [] : [{ key: 'predict', label: 'Predict', ...(votingOpen ? { badge: 'Vote' } : {}) }]),
         ...extraTabs.map((t) => ({ key: t.key, label: t.label })),
         { key: 'recordings', label: 'Recordings' },
         { key: 'rules', label: 'Rules' }
@@ -75,6 +80,7 @@ export default function TournamentHubPage({ sport, extraTabs = [] }: { sport: Sp
     : [
         { key: 'schedule', label: 'Schedule' },
         { key: 'live', label: 'Live', ...(onCourt ? { badge: '●' } : {}) },
+        ...(hasBallot ? [{ key: 'predict', label: 'Predict', ...(votingOpen ? { badge: 'Vote' } : {}) }] : []),
         { key: 'recordings', label: 'Recordings' }
       ];
 
@@ -126,7 +132,7 @@ export default function TournamentHubPage({ sport, extraTabs = [] }: { sport: Sp
       </Reveal>
 
       <Reveal delayMs={120} className="relative z-10 space-y-4">
-        {published && votingOpen && tab !== 'predict' ? (
+        {votingOpen && !votingInBanner && tab !== 'predict' ? (
           <button
             type="button"
             onClick={() => setTab('predict')}
@@ -151,7 +157,7 @@ export default function TournamentHubPage({ sport, extraTabs = [] }: { sport: Sp
           {tab === 'live' ? <LiveView sport={sport} /> : null}
           {tab === 'players' && ctx ? <TournamentPlayersView ctx={ctx} /> : null}
           {tab === 'knockouts' && ctx ? <TournamentBracketView ctx={ctx} live={live} /> : null}
-          {tab === 'predict' && tournament ? <PredictionsView sport={sport} published={tournament} /> : null}
+          {tab === 'predict' ? <PredictionsView sport={sport} /> : null}
           {tab === 'recordings' ? <RecordingsView sport={sport} /> : null}
           {extraTabs.find((t) => t.key === tab)?.render() ?? null}
           {tab === 'rules' && ctx ? <TournamentRulesView ctx={ctx} /> : null}

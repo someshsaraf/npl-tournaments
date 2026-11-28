@@ -2,26 +2,32 @@ import { useEffect, useMemo, useState } from 'react';
 import { db } from '../../db';
 import { onValue, ref, remove, set, update } from '../../lib/realtime';
 import {
+  ballotValue,
   normalizeVilla,
+  predictionBallotPath,
   predictionCategories,
   predictionVotes,
   predictionsOpenPath,
   predictionsPath,
+  sameBallot,
+  type PredictionCategory,
   type PredictionVote
 } from '../../data/predictions';
-import type { PublishedTournament } from '../../data/tournament';
+import type { Tournament } from '../../data/tournament';
 import type { Sport } from '../../data/tournamentData';
 import { usePredictions } from '../../hooks/usePredictions';
 import { Btn, ConfirmBtn, Notice, Panel, inputBaseCls } from './ui';
 
 /**
  * Winner predictions for one sport: open/close voting per category, watch
- * the meter, and delete wrong votes (villa → pick is admin-only). Candidates
- * come from the published tournament, so publish the draw first.
+ * the meter, and delete wrong votes (villa → pick is admin-only). Players and
+ * teams come from the draft draw (Teams & Draw); opening a category copies
+ * them to the ballot residents vote on, so the schedule needn't be published.
  */
-export function PredictionsPanel({ sport, published }: { sport: Sport; published: PublishedTournament | null }) {
-  const categories = useMemo(() => predictionCategories(published), [published]);
-  const { tallies, open } = usePredictions(sport);
+export function PredictionsPanel({ sport, draft }: { sport: Sport; draft: Tournament }) {
+  const categories = useMemo(() => predictionCategories(draft), [draft]);
+  const { tallies, open, ballot } = usePredictions(sport);
+  const onBallot = new Map(ballot.map((c) => [c.id, c]));
   const [votes, setVotes] = useState<PredictionVote[]>([]);
   const [filter, setFilter] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -32,26 +38,28 @@ export function PredictionsPanel({ sport, published }: { sport: Sport; published
     console.error('Predictions update failed:', err);
     setError('Change failed — check your connection.');
   };
-  const setOpen = (categoryId: string, on: boolean) =>
-    set(ref(db, `${predictionsOpenPath(sport)}/${categoryId}`), on ? true : null).catch(fail);
+  // Opening (or refreshing) writes the category's current players/teams to the ballot first.
+  const writeBallot = (cats: PredictionCategory[]) =>
+    update(
+      ref(db, predictionBallotPath(sport)),
+      Object.fromEntries(cats.map((c) => [c.id, ballotValue(c, categories.findIndex((x) => x.id === c.id))]))
+    );
+  const setOpen = (c: PredictionCategory, on: boolean) =>
+    (on ? writeBallot([c]) : Promise.resolve())
+      .then(() => set(ref(db, `${predictionsOpenPath(sport)}/${c.id}`), on ? true : null))
+      .catch(fail);
   const setAll = (on: boolean) =>
-    update(ref(db, predictionsOpenPath(sport)), Object.fromEntries(categories.map((c) => [c.id, on ? true : null]))).catch(fail);
+    (on ? writeBallot(categories) : Promise.resolve())
+      .then(() => update(ref(db, predictionsOpenPath(sport)), Object.fromEntries(categories.map((c) => [c.id, on ? true : null]))))
+      .catch(fail);
 
   const needle = normalizeVilla(filter) ?? filter.trim().toUpperCase();
-
-  if (!published) {
-    return (
-      <Panel title="Predictions" subtitle="Residents predict each category's winner, one vote per villa.">
-        <Notice tone="warn">Publish the tournament first — residents vote for the players and teams in the published draw.</Notice>
-      </Panel>
-    );
-  }
 
   return (
     <div className="space-y-6">
       <Panel
         title="Predictions"
-        subtitle="Residents predict each category's winner — one vote per villa per category (and one per phone). Votes can't be changed; delete a wrong one below and that villa can vote again. Villa numbers are only visible here."
+        subtitle="Residents predict each category's winner — one vote per villa number in each category. Opening a category shows residents its players/pairs from Teams & Draw; nothing needs publishing. Votes can't be changed by residents; delete one vote, a category's votes (Clear votes) or every vote (Clear all votes), and those villas can vote again. Villa numbers are only visible here."
         actions={
           categories.length ? (
             <>
@@ -61,16 +69,25 @@ export function PredictionsPanel({ sport, published }: { sport: Sport; published
               <Btn small onClick={() => setAll(false)}>
                 Close all
               </Btn>
+              {votes.length > 0 ? (
+                <ConfirmBtn
+                  small
+                  onConfirm={() => remove(ref(db, predictionsPath(sport))).catch(fail)}
+                  confirmLabel={`Delete all ${votes.length} votes?`}
+                >
+                  Clear all votes
+                </ConfirmBtn>
+              ) : null}
             </>
           ) : undefined
         }
       >
         {categories.length === 0 ? (
-          <Notice tone="warn">No category in the published draw has two or more players/teams yet.</Notice>
+          <Notice tone="warn">No category has two or more players/teams yet — add them on the Teams &amp; Draw tab.</Notice>
         ) : null}
         <label className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
           Find villa
-          <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="e.g. 101" className={`${inputBaseCls} w-32`} />
+          <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="e.g. 42" className={`${inputBaseCls} w-32`} />
         </label>
         {error ? <Notice tone="error">{error}</Notice> : null}
       </Panel>
@@ -79,7 +96,11 @@ export function PredictionsPanel({ sport, published }: { sport: Sport; published
         const counts = tallies[c.id] ?? {};
         const total = Object.values(counts).reduce((a, b) => a + b, 0);
         const isOpen = open.has(c.id);
-        const name = (id: string) => c.candidates.find((x) => x.id === id)?.name ?? '(no longer in draw)';
+        const shown = onBallot.get(c.id);
+        // Players changed on Teams & Draw since voting opened: residents still see the old list.
+        const stale = isOpen && shown && !sameBallot(shown, c);
+        const name = (id: string) =>
+          c.candidates.find((x) => x.id === id)?.name ?? shown?.candidates.find((x) => x.id === id)?.name ?? '(no longer in draw)';
         const rows = votes.filter((v) => v.categoryId === c.id && (!needle || v.villa.includes(needle)));
         return (
           <Panel
@@ -88,7 +109,7 @@ export function PredictionsPanel({ sport, published }: { sport: Sport; published
             subtitle={`${total} vote${total === 1 ? '' : 's'} · ${isOpen ? 'voting open' : 'voting closed'}`}
             actions={
               <>
-                <Btn small tone={isOpen ? 'neutral' : 'primary'} onClick={() => setOpen(c.id, !isOpen)}>
+                <Btn small tone={isOpen ? 'neutral' : 'primary'} onClick={() => setOpen(c, !isOpen)}>
                   {isOpen ? 'Close voting' : 'Open voting'}
                 </Btn>
                 {total > 0 ? (
@@ -99,6 +120,16 @@ export function PredictionsPanel({ sport, published }: { sport: Sport; published
               </>
             }
           >
+            {stale ? (
+              <Notice tone="warn">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="mr-auto">The players changed on Teams &amp; Draw since voting opened — residents still see the old list.</span>
+                  <Btn small tone="primary" onClick={() => writeBallot([c]).catch(fail)}>
+                    Update residents' list
+                  </Btn>
+                </div>
+              </Notice>
+            ) : null}
             <ul className="space-y-1">
               {[...c.candidates]
                 .sort((a, b) => (counts[b.id] ?? 0) - (counts[a.id] ?? 0))

@@ -2,9 +2,12 @@ import type { ApiRequest, ApiResponse } from './_lib/http.js';
 import { getAccessSession, getAdminSession } from './_lib/session.js';
 import { getAdminDb } from './_lib/db.js';
 import {
+  VILLA_MAX,
+  VILLA_MIN,
+  ballotCategories,
   isPredictionSport,
   normalizeVilla,
-  predictionCategories,
+  predictionBallotPath,
   predictionsOpenPath,
   predictionsPath
 } from '../src/data/predictions.js';
@@ -17,12 +20,13 @@ import {
  * only (server/rules.ts); residents see just the counts, which the server
  * keeps at predictionTallies/{sport} (server/predictionTallies.ts).
  *
- * - The category must be open for voting and `pick` one of its announced
- *   entries in the published tournament.
+ * - The category must be open for voting and `pick` one of its players or
+ *   teams on the ballot (predictionBallot/{sport}, copied from the draw when
+ *   an admin opens voting — the schedule doesn't need to be published).
  * - One vote per villa per category, and it can't be changed — an admin
  *   deletes a wrong vote so the villa can vote again.
- * - One vote per device per category too, so one phone can't vote for
- *   every villa. (The device id is the random community-pass id, not a person.)
+ * - One phone may vote for several villas (e.g. helping a neighbour) — only
+ *   the villa number is limited.
  */
 export default async function handler(req: ApiRequest, res: ApiResponse) {
   if (req.method !== 'POST') {
@@ -45,13 +49,13 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     return;
   }
   if (!villa) {
-    res.status(400).json({ error: 'Please enter your villa number (letters and digits, e.g. 101 or A-12).' });
+    res.status(400).json({ error: `Please enter a valid villa number (${VILLA_MIN} to ${VILLA_MAX}).` });
     return;
   }
 
   const db = getAdminDb();
-  const published = (await db.ref(`tournaments/${sport}/published`).get()).val();
-  const category = predictionCategories(published).find((c) => c.id === categoryId);
+  const ballot = (await db.ref(predictionBallotPath(sport)).get()).val();
+  const category = ballotCategories(ballot).find((c) => c.id === categoryId);
   if (!category) {
     res.status(400).json({ error: 'This category is not open for predictions.' });
     return;
@@ -68,13 +72,12 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   }
 
   const catRef = db.ref(`${predictionsPath(sport)}/${category.id}`);
-  const device = access?.sid ?? null;
   let refusal: { status: number; error: string } | null = null;
   // Single-threaded store → the check and the write happen together.
   await catRef.transaction((current) => {
     const votes = (current && typeof current === 'object' && !Array.isArray(current) ? current : {}) as Record<
       string,
-      { device?: unknown } | null
+      unknown
     >;
     if (votes[villa]) {
       refusal = {
@@ -83,11 +86,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       };
       return undefined;
     }
-    if (!admin && device && Object.values(votes).some((v) => v?.device === device)) {
-      refusal = { status: 409, error: `This phone has already voted in ${category.label}.` };
-      return undefined;
-    }
-    return { ...votes, [villa]: { pick: candidate.id, at: new Date().toISOString(), ...(device ? { device } : {}) } };
+    return { ...votes, [villa]: { pick: candidate.id, at: new Date().toISOString() } };
   });
   if (refusal) {
     const { status, error } = refusal;

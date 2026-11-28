@@ -10,6 +10,11 @@
  *   predictionTallies/{sport}/{categoryId}     { [entryId]: count }   everyone
  *                                              (kept in step by the server)
  *   predictionsOpen/{sport}/{categoryId}       true while voting is open (admins)
+ *   predictionBallot/{sport}/{categoryId}      { label, order, candidates: [{ id, name }] }
+ *                                              what residents vote on: a copy of the
+ *                                              draw's players/teams, taken when an admin
+ *                                              opens voting — so voting doesn't need the
+ *                                              schedule published (admins write, everyone reads)
  *
  * One vote per villa per category; a vote can't be changed — an admin
  * deletes a wrong one and the villa votes again. Villa numbers are typed
@@ -25,19 +30,26 @@ export function isPredictionSport(v: unknown): v is PredictionSport {
 export const PREDICTIONS_TOP = 'predictions';
 export const PREDICTION_TALLIES_TOP = 'predictionTallies';
 export const PREDICTIONS_OPEN_TOP = 'predictionsOpen';
+export const PREDICTION_BALLOT_TOP = 'predictionBallot';
 
 export const predictionsPath = (sport: PredictionSport) => `${PREDICTIONS_TOP}/${sport}`;
 export const predictionTalliesPath = (sport: PredictionSport) => `${PREDICTION_TALLIES_TOP}/${sport}`;
 export const predictionsOpenPath = (sport: PredictionSport) => `${PREDICTIONS_OPEN_TOP}/${sport}`;
+export const predictionBallotPath = (sport: PredictionSport) => `${PREDICTION_BALLOT_TOP}/${sport}`;
+
+/** Villa numbers in the community: 3 to 149. */
+export const VILLA_MIN = 3;
+export const VILLA_MAX = 149;
 
 /**
- * "  a-101 " → "A-101". Letters, digits and one separator (- or /, stored
- * as -); 1–10 characters. Returns null when it doesn't look like a villa.
+ * " 042 " → "42". A whole number from VILLA_MIN to VILLA_MAX; anything else
+ * (letters, 0–2, 150+) → null.
  */
 export function normalizeVilla(raw: unknown): string | null {
-  if (typeof raw !== 'string') return null;
-  const v = raw.trim().toUpperCase().replace(/\s+/g, '').replace(/\//g, '-');
-  return /^[A-Z0-9]{1,6}(-[A-Z0-9]{1,6})?$/.test(v) && v.length <= 10 ? v : null;
+  const v = typeof raw === 'number' ? String(raw) : typeof raw === 'string' ? raw.trim() : '';
+  if (!/^\d{1,4}$/.test(v)) return null;
+  const n = Number(v);
+  return n >= VILLA_MIN && n <= VILLA_MAX ? String(n) : null;
 }
 
 export interface PredictionCandidate {
@@ -64,9 +76,9 @@ const FORMAT: Record<string, string> = { singles: 'Singles', doubles: 'Doubles',
 const DIVISION: Record<string, string> = { kids: 'Kids', adults: 'Adults', women: 'Women' };
 
 /**
- * Categories with announced players/teams, from a published tournament (raw
- * data-store value, so the server can read it too). A category needs at
- * least two entries to be votable.
+ * Categories with announced players/teams, from a tournament (the admin's
+ * draft when opening voting; raw data-store value, so the server can read it
+ * too). A category needs at least two entries to be votable.
  */
 export function predictionCategories(published: unknown): PredictionCategory[] {
   if (!published || typeof published !== 'object') return [];
@@ -132,4 +144,36 @@ export function predictionVotes(rawVotes: unknown): PredictionVote[] {
     }
   }
   return out.sort((a, b) => b.at.localeCompare(a.at));
+}
+
+/** A ballot entry to store at predictionBallot/{sport}/{categoryId}. */
+export function ballotValue(c: PredictionCategory, order: number): { label: string; order: number; candidates: PredictionCandidate[] } {
+  return { label: c.label, order, candidates: c.candidates.map(({ id, name }) => ({ id, name })) };
+}
+
+/** predictionBallot/{sport} → the categories residents vote on, in draw order. */
+export function ballotCategories(raw: unknown): PredictionCategory[] {
+  if (!raw || typeof raw !== 'object') return [];
+  const out: Array<PredictionCategory & { order: number }> = [];
+  for (const [id, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (!v || typeof v !== 'object') continue;
+    const r = v as Record<string, unknown>;
+    const label = str(r.label);
+    const candidates: PredictionCandidate[] = [];
+    for (const c of list(r.candidates)) {
+      const cr = (c ?? {}) as Record<string, unknown>;
+      const cid = str(cr.id);
+      const name = str(cr.name);
+      if (cid && name) candidates.push({ id: cid, name });
+    }
+    if (label && candidates.length >= 2) out.push({ id, label, candidates, order: typeof r.order === 'number' ? r.order : 0 });
+  }
+  return out.sort((a, b) => a.order - b.order).map(({ id, label, candidates }) => ({ id, label, candidates }));
+}
+
+/** Same label and the same players/teams (in any order)? */
+export function sameBallot(a: PredictionCategory, b: PredictionCategory): boolean {
+  if (a.label !== b.label || a.candidates.length !== b.candidates.length) return false;
+  const names = new Map(a.candidates.map((c) => [c.id, c.name]));
+  return b.candidates.every((c) => names.get(c.id) === c.name);
 }
