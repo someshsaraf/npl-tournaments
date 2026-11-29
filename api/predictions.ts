@@ -62,7 +62,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   }
   const open = (await db.ref(`${predictionsOpenPath(sport)}/${category.id}`).get()).val() === true;
   if (!open) {
-    res.status(403).json({ error: `Voting for ${category.label} is closed.` });
+    res.status(403).json({ error: `Predictions for ${category.label} are closed.` });
     return;
   }
   const candidate = category.candidates.find((c) => c.id === pick);
@@ -82,7 +82,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     if (votes[villa]) {
       refusal = {
         status: 409,
-        error: `Villa ${villa} has already voted in ${category.label}. If that wasn't you, ask an organiser to remove it.`
+        error: `Villa ${villa} has already predicted in ${category.label}. If that wasn't you, ask an organiser to remove it.`
       };
       return undefined;
     }

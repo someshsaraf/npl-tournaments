@@ -618,7 +618,7 @@ export function RegistrationBanner({ config, slug, sport }: { config: Registrati
   const open = registrationOpen(config);
   const stats = useRegisteredCount(sport);
   const voteSport = isPredictionSport(sport) ? sport : null;
-  // Once voting starts, this space shows the categories and players/pairs to vote for.
+  // Once predictions open, this space shows the categories and players/pairs to predict.
   const predictions = usePredictions(voteSport);
   const voting = voteSport !== null && shownBallot(predictions).length > 0;
   const who = `${groupsOf(config).join(' and ')} · Singles & Doubles`;

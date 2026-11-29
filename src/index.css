@@ -474,6 +474,42 @@ html.npl-live-ios-chrome-collapse body {
   animation: npl-live-end-winner-pulse 1.6s ease-in-out infinite;
 }
 
+/* Prediction meter: someone just predicted — the bar shimmers and "+1" floats up. */
+@keyframes npl-meter-flash {
+  0% {
+    box-shadow: 0 0 0 0 rgb(16 185 129 / 0.55);
+  }
+  100% {
+    box-shadow: 0 0 0 10px rgb(16 185 129 / 0);
+  }
+}
+
+.npl-meter-flash {
+  animation: npl-meter-flash 0.9s ease-out;
+}
+
+@keyframes npl-plus-one {
+  0% {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  20% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+}
+
+.npl-plus-one {
+  animation: npl-plus-one 1.8s ease-out both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .npl-badge-pop,
   .npl-serve-pop,
@@ -487,7 +523,9 @@ html.npl-live-ios-chrome-collapse body {
   .npl-row-in,
   .npl-live-match-end,
   .npl-live-match-end-score,
-  .npl-live-match-end-winner {
+  .npl-live-match-end-winner,
+  .npl-meter-flash,
+  .npl-plus-one {
     animation: none !important;
   }
 }
