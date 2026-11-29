@@ -53,6 +53,10 @@ export function PredictionsView({ sport, heading }: { sport: PredictionSport; he
   });
   const [voted, setVoted] = useState<Voted>(() => load(votedKey(sport), {}));
 
+  const villaNo = normalizeVilla(villa);
+  // What the server says this villa has predicted in — refreshed whenever the counts change.
+  const countsKey = JSON.stringify(tallies);
+  const serverVoted = useVillaStatus(sport, villaNo, countsKey);
   const shown = categories.filter((c) => open.has(c.id) || tallies[c.id]);
   const anyOpen = shown.some((c) => open.has(c.id));
 
@@ -68,11 +72,20 @@ export function PredictionsView({ sport, heading }: { sport: PredictionSport; he
     );
   }
 
-  const villaNo = normalizeVilla(villa);
   const onVoted = (categoryId: string, villaNo: string, pick: string) => {
     const next = { ...voted, [`${categoryId}:${villaNo}`]: { villa: villaNo, pick } };
     setVoted(next);
     save(votedKey(sport), next);
+  };
+
+  // This phone's memory of a prediction counts only if the server still has it (an admin
+  // may have removed it); a prediction made from another phone shows without the name.
+  const mineFor = (categoryId: string): { villa: string; pick: string } | undefined => {
+    if (!villaNo) return undefined;
+    const local = voted[`${categoryId}:${villaNo}`] ?? (voted[categoryId]?.villa === villaNo ? voted[categoryId] : undefined);
+    if (serverVoted === null) return local;
+    if (!serverVoted.has(categoryId)) return undefined;
+    return local ?? { villa: villaNo, pick: '' };
   };
 
   return (
@@ -127,13 +140,32 @@ export function PredictionsView({ sport, heading }: { sport: PredictionSport; he
             isOpen={open.has(c.id)}
             villa={villa}
             // Only the villa entered counts: one phone can predict for several villas.
-            mine={villaNo ? (voted[`${c.id}:${villaNo}`] ?? (voted[c.id]?.villa === villaNo ? voted[c.id] : undefined)) : undefined}
+            mine={mineFor(c.id)}
             onVoted={onVoted}
           />
         ))}
       </div>
     </div>
   );
+}
+
+/** Category ids the server has a prediction for from `villa` (null until known / no villa). */
+function useVillaStatus(sport: PredictionSport, villa: string | null, refreshKey: string): Set<string> | null {
+  const [state, setState] = useState<{ villa: string; ids: Set<string> } | null>(null);
+  useEffect(() => {
+    if (!villa) return;
+    let live = true;
+    fetch(`/api/predictions?sport=${sport}&villa=${encodeURIComponent(villa)}`, { cache: 'no-store' })
+      .then((r) => (r.ok ? (r.json() as Promise<{ categories?: string[] }>) : null))
+      .then((d) => {
+        if (live && d && Array.isArray(d.categories)) setState({ villa, ids: new Set(d.categories) });
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [sport, villa, refreshKey]);
+  return villa && state?.villa === villa ? state.ids : null;
 }
 
 /** One colour per player/pair, in ballot order (bar segment, dot and row fill). */
@@ -343,7 +375,9 @@ function CategoryMeter({
       {mine ? (
         <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
           <CheckCircle2 className="size-3.5" aria-hidden />
-          Villa {mine.villa} predicted {category.candidates.find((c) => c.id === mine.pick)?.name ?? 'a winner'}.
+          {category.candidates.find((c) => c.id === mine.pick)
+            ? `Villa ${mine.villa} predicted ${category.candidates.find((c) => c.id === mine.pick)?.name}.`
+            : `Villa ${mine.villa} has already predicted in this category.`}
         </p>
       ) : canVote ? (
         <div className="flex flex-wrap items-center gap-3">

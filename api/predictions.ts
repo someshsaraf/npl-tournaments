@@ -13,6 +13,12 @@ import {
 } from '../src/data/predictions.js';
 
 /**
+ * GET /api/predictions?sport=tennis&villa=76  → { villa, categories: [categoryId] }
+ *
+ * Which categories a villa has predicted in — never the pick — so a phone
+ * that remembers predicting (e.g. after an admin removed it) can tell the
+ * prediction is gone and let the villa predict again.
+ *
  * POST /api/predictions  { sport, categoryId, villa, pick }
  *
  * A villa's predicted winner for one category. Needs the community (or
@@ -29,13 +35,17 @@ import {
  *   the villa number is limited.
  */
 export default async function handler(req: ApiRequest, res: ApiResponse) {
-  if (req.method !== 'POST') {
+  if (req.method !== 'POST' && req.method !== 'GET') {
     res.status(405).json({ error: 'Method not allowed' });
     return;
   }
   const [access, admin] = await Promise.all([getAccessSession(req), getAdminSession(req)]);
   if (!access && !admin) {
     res.status(401).json({ error: 'Enter the community access code first.' });
+    return;
+  }
+  if (req.method === 'GET') {
+    await handleVillaStatus(req, res);
     return;
   }
 
@@ -95,4 +105,19 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     return;
   }
   res.status(200).json({ ok: true, villa, pick: candidate.name, category: category.label });
+}
+
+async function handleVillaStatus(req: ApiRequest, res: ApiResponse) {
+  const sport = isPredictionSport(req.query.sport) ? req.query.sport : null;
+  const villa = normalizeVilla(req.query.villa);
+  if (!sport || !villa) {
+    res.status(400).json({ error: 'Unknown sport or villa.' });
+    return;
+  }
+  const all = ((await getAdminDb().ref(predictionsPath(sport)).get()).val() ?? {}) as Record<string, Record<string, unknown> | null>;
+  const categories = Object.entries(all)
+    .filter(([, villas]) => villas && typeof villas === 'object' && villas[villa])
+    .map(([categoryId]) => categoryId);
+  res.setHeader('Cache-Control', 'no-store');
+  res.status(200).json({ villa, categories });
 }
