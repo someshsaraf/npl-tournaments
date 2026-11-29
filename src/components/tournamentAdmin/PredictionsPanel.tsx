@@ -27,8 +27,18 @@ import { Btn, ConfirmBtn, Notice, Panel, inputBaseCls } from './ui';
 export function PredictionsPanel({ sport, draft }: { sport: Sport; draft: Tournament }) {
   const categories = useMemo(() => predictionCategories(draft), [draft]);
   const { tallies, open, ballot } = usePredictions(sport);
-  const onBallot = new Map(ballot.map((c) => [c.id, c]));
   const [votes, setVotes] = useState<PredictionVote[]>([]);
+  const onBallot = new Map(ballot.map((c) => [c.id, c]));
+  // Everything with predictions or on the residents' ballot is listed — also categories no
+  // longer in Teams & Draw (e.g. recreated after predictions opened), so no prediction is hidden.
+  const draftIds = new Set(categories.map((c) => c.id));
+  const listed: Array<PredictionCategory & { gone?: boolean }> = [
+    ...categories,
+    ...ballot.filter((c) => !draftIds.has(c.id)).map((c) => ({ ...c, gone: true }))
+  ];
+  for (const v of votes) {
+    if (!listed.some((c) => c.id === v.categoryId)) listed.push({ id: v.categoryId, label: 'Removed category', candidates: [], gone: true });
+  }
   const [filter, setFilter] = useState('');
   const [error, setError] = useState<string | null>(null);
 
@@ -50,7 +60,13 @@ export function PredictionsPanel({ sport, draft }: { sport: Sport; draft: Tourna
       .catch(fail);
   const setAll = (on: boolean) =>
     (on ? writeBallot(categories) : Promise.resolve())
-      .then(() => update(ref(db, predictionsOpenPath(sport)), Object.fromEntries(categories.map((c) => [c.id, on ? true : null]))))
+      .then(() =>
+        update(
+          ref(db, predictionsOpenPath(sport)),
+          // Close everything listed; open only what's in Teams & Draw.
+          Object.fromEntries((on ? categories : listed).map((c) => [c.id, on ? true : null]))
+        )
+      )
       .catch(fail);
 
   const needle = normalizeVilla(filter) ?? filter.trim().toUpperCase();
@@ -61,7 +77,7 @@ export function PredictionsPanel({ sport, draft }: { sport: Sport; draft: Tourna
         title="Predictions"
         subtitle="Residents predict each category's winner — one prediction per villa number (3–149) in each category. Opening a category shows residents its players/pairs from Teams & Draw; nothing needs publishing. Residents see only the top prediction and its count. Predictions can't be changed by residents; delete one, a category's (Clear predictions) or all (Clear all predictions), and those villas can predict again. Villa numbers are only visible here."
         actions={
-          categories.length ? (
+          listed.length ? (
             <>
               <Btn small onClick={() => setAll(true)}>
                 Open all
@@ -92,7 +108,7 @@ export function PredictionsPanel({ sport, draft }: { sport: Sport; draft: Tourna
         {error ? <Notice tone="error">{error}</Notice> : null}
       </Panel>
 
-      {categories.map((c) => {
+      {listed.map((c) => {
         const counts = tallies[c.id] ?? {};
         const total = Object.values(counts).reduce((a, b) => a + b, 0);
         const isOpen = open.has(c.id);
@@ -109,9 +125,11 @@ export function PredictionsPanel({ sport, draft }: { sport: Sport; draft: Tourna
             subtitle={`${total} prediction${total === 1 ? '' : 's'} · ${isOpen ? 'open' : 'closed'}`}
             actions={
               <>
-                <Btn small tone={isOpen ? 'neutral' : 'primary'} onClick={() => setOpen(c, !isOpen)}>
-                  {isOpen ? 'Close predictions' : 'Open predictions'}
-                </Btn>
+                {c.gone && !isOpen ? null : (
+                  <Btn small tone={isOpen ? 'neutral' : 'primary'} onClick={() => setOpen(c, !isOpen)}>
+                    {isOpen ? 'Close predictions' : 'Open predictions'}
+                  </Btn>
+                )}
                 {total > 0 ? (
                   <ConfirmBtn small onConfirm={() => remove(ref(db, `${predictionsPath(sport)}/${c.id}`)).catch(fail)} confirmLabel="Delete all predictions?">
                     Clear predictions
@@ -120,6 +138,12 @@ export function PredictionsPanel({ sport, draft }: { sport: Sport; draft: Tourna
               </>
             }
           >
+            {c.gone ? (
+              <Notice tone="warn">
+                Not in Teams &amp; Draw any more (removed or recreated after predictions opened). Its predictions are kept
+                here so you can see, delete or clear them.
+              </Notice>
+            ) : null}
             {stale ? (
               <Notice tone="warn">
                 <div className="flex flex-wrap items-center gap-2">
