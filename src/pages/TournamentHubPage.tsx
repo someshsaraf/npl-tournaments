@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CalendarClock, Camera, Monitor, Vote } from 'lucide-react';
+import { CalendarClock, Camera, Monitor, Sparkles } from 'lucide-react';
 import { Reveal } from '../components/Reveal';
 import { PastChampions } from '../components/PastChampions';
 import { HubTabs, SportHero } from '../components/SportHero';
@@ -72,7 +72,7 @@ export default function TournamentHubPage({ sport, extraTabs = [] }: { sport: Sp
         { key: 'live', label: 'Live', ...(onCourt ? { badge: '●' } : {}) },
         { key: 'players', label: 'Players' },
         { key: 'knockouts', label: 'Knockouts' },
-        ...(votingInBanner ? [] : [{ key: 'predict', label: 'Predict', ...(votingOpen ? { badge: 'Vote' } : {}) }]),
+        ...(votingInBanner ? [] : [{ key: 'predict', label: 'Predict', ...(votingOpen ? { badge: 'Open' } : {}) }]),
         ...extraTabs.map((t) => ({ key: t.key, label: t.label })),
         { key: 'recordings', label: 'Recordings' },
         { key: 'rules', label: 'Rules' }
@@ -80,7 +80,7 @@ export default function TournamentHubPage({ sport, extraTabs = [] }: { sport: Sp
     : [
         { key: 'schedule', label: 'Schedule' },
         { key: 'live', label: 'Live', ...(onCourt ? { badge: '●' } : {}) },
-        ...(hasBallot ? [{ key: 'predict', label: 'Predict', ...(votingOpen ? { badge: 'Vote' } : {}) }] : []),
+        ...(hasBallot ? [{ key: 'predict', label: 'Predict', ...(votingOpen ? { badge: 'Open' } : {}) }] : []),
         { key: 'recordings', label: 'Recordings' }
       ];
 
@@ -139,10 +139,10 @@ export default function TournamentHubPage({ sport, extraTabs = [] }: { sport: Sp
             className="w-full flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-left hover:bg-emerald-100"
           >
             <span className="inline-flex items-center gap-2 text-sm font-black text-ink">
-              <Vote className="size-4 text-emerald-600" aria-hidden />
-              Predict the champions — voting is open for your villa
+              <Sparkles className="size-4 text-emerald-600" aria-hidden />
+              Predict the champions — predictions are open for your villa
             </span>
-            <span className="text-xs font-bold uppercase tracking-wide text-emerald-700">Vote now →</span>
+            <span className="text-xs font-bold uppercase tracking-wide text-emerald-700">Predict now →</span>
           </button>
         ) : null}
         <HubTabs tabs={tabs} active={tab} onChange={setTab} />

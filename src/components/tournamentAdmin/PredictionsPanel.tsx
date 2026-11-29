@@ -59,7 +59,7 @@ export function PredictionsPanel({ sport, draft }: { sport: Sport; draft: Tourna
     <div className="space-y-6">
       <Panel
         title="Predictions"
-        subtitle="Residents predict each category's winner — one vote per villa number in each category. Opening a category shows residents its players/pairs from Teams & Draw; nothing needs publishing. Votes can't be changed by residents; delete one vote, a category's votes (Clear votes) or every vote (Clear all votes), and those villas can vote again. Villa numbers are only visible here."
+        subtitle="Residents predict each category's winner — one prediction per villa number (3–149) in each category. Opening a category shows residents its players/pairs from Teams & Draw; nothing needs publishing. Residents see only the top prediction and its count. Predictions can't be changed by residents; delete one, a category's (Clear predictions) or all (Clear all predictions), and those villas can predict again. Villa numbers are only visible here."
         actions={
           categories.length ? (
             <>
@@ -73,9 +73,9 @@ export function PredictionsPanel({ sport, draft }: { sport: Sport; draft: Tourna
                 <ConfirmBtn
                   small
                   onConfirm={() => remove(ref(db, predictionsPath(sport))).catch(fail)}
-                  confirmLabel={`Delete all ${votes.length} votes?`}
+                  confirmLabel={`Delete all ${votes.length} predictions?`}
                 >
-                  Clear all votes
+                  Clear all predictions
                 </ConfirmBtn>
               ) : null}
             </>
@@ -106,15 +106,15 @@ export function PredictionsPanel({ sport, draft }: { sport: Sport; draft: Tourna
           <Panel
             key={c.id}
             title={c.label}
-            subtitle={`${total} vote${total === 1 ? '' : 's'} · ${isOpen ? 'voting open' : 'voting closed'}`}
+            subtitle={`${total} prediction${total === 1 ? '' : 's'} · ${isOpen ? 'open' : 'closed'}`}
             actions={
               <>
                 <Btn small tone={isOpen ? 'neutral' : 'primary'} onClick={() => setOpen(c, !isOpen)}>
-                  {isOpen ? 'Close voting' : 'Open voting'}
+                  {isOpen ? 'Close predictions' : 'Open predictions'}
                 </Btn>
                 {total > 0 ? (
-                  <ConfirmBtn small onConfirm={() => remove(ref(db, `${predictionsPath(sport)}/${c.id}`)).catch(fail)} confirmLabel="Delete all votes?">
-                    Clear votes
+                  <ConfirmBtn small onConfirm={() => remove(ref(db, `${predictionsPath(sport)}/${c.id}`)).catch(fail)} confirmLabel="Delete all predictions?">
+                    Clear predictions
                   </ConfirmBtn>
                 ) : null}
               </>
@@ -123,7 +123,7 @@ export function PredictionsPanel({ sport, draft }: { sport: Sport; draft: Tourna
             {stale ? (
               <Notice tone="warn">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="mr-auto">The players changed on Teams &amp; Draw since voting opened — residents still see the old list.</span>
+                  <span className="mr-auto">The players changed on Teams &amp; Draw since predictions opened — residents still see the old list.</span>
                   <Btn small tone="primary" onClick={() => writeBallot([c]).catch(fail)}>
                     Update residents' list
                   </Btn>
@@ -172,7 +172,7 @@ export function PredictionsPanel({ sport, draft }: { sport: Sport; draft: Tourna
                           <ConfirmBtn
                             small
                             onConfirm={() => remove(ref(db, `${predictionsPath(sport)}/${c.id}/${v.villa}`)).catch(fail)}
-                            confirmLabel="Delete vote?"
+                            confirmLabel="Delete prediction?"
                           >
                             Delete
                           </ConfirmBtn>
@@ -183,7 +183,7 @@ export function PredictionsPanel({ sport, draft }: { sport: Sport; draft: Tourna
                 </table>
               </div>
             ) : needle && total > 0 ? (
-              <p className="text-xs text-slate-500">No vote from villa {needle} here.</p>
+              <p className="text-xs text-slate-500">No prediction from villa {needle} here.</p>
             ) : null}
           </Panel>
         );
