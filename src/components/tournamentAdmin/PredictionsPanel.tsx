@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { db } from '../../db';
 import { onValue, ref, remove, set, update } from '../../lib/realtime';
 import {
+  VILLA_MAX,
+  VILLA_MIN,
   ballotValue,
   normalizeVilla,
   predictionBallotPath,
@@ -173,6 +175,7 @@ export function PredictionsPanel({ sport, draft }: { sport: Sport; draft: Tourna
                   );
                 })}
             </ul>
+            {shown ? <AddPrediction sport={sport} category={shown} /> : null}
             {rows.length ? (
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
@@ -212,6 +215,72 @@ export function PredictionsPanel({ sport, draft }: { sport: Sport; draft: Tourna
           </Panel>
         );
       })}
+    </div>
+  );
+}
+
+/**
+ * Staff: record a villa's prediction by hand (e.g. one that went missing).
+ * Goes through the same API as residents, so the one-per-villa rule and the
+ * counts stay right; works while the category is closed too.
+ */
+function AddPrediction({ sport, category }: { sport: Sport; category: PredictionCategory }) {
+  const [villa, setVilla] = useState('');
+  const [pick, setPick] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
+  const villaNo = normalizeVilla(villa);
+
+  const add = async () => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      const res = await fetch('/api/predictions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sport, categoryId: category.id, villa: villaNo, pick })
+      });
+      const data = (await res.json().catch(() => ({}))) as { error?: string; pick?: string; villa?: string };
+      if (!res.ok) {
+        setMsg({ tone: 'error', text: data.error ?? 'Could not add the prediction.' });
+        return;
+      }
+      setMsg({ tone: 'ok', text: `Added: villa ${data.villa ?? villaNo} → ${data.pick ?? ''}.` });
+      setVilla('');
+      setPick('');
+    } catch {
+      setMsg({ tone: 'error', text: 'Could not add the prediction — check your connection.' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="space-y-1.5 border-t border-slate-800 pt-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Add a prediction</span>
+        <input
+          value={villa}
+          onChange={(e) => setVilla(e.target.value)}
+          placeholder={`Villa ${VILLA_MIN}–${VILLA_MAX}`}
+          inputMode="numeric"
+          className={`${inputBaseCls} w-28`}
+          aria-label="Villa number"
+        />
+        <select value={pick} onChange={(e) => setPick(e.target.value)} className={`${inputBaseCls} w-52`} aria-label="Predicted winner">
+          <option value="">Pick a player / pair…</option>
+          {category.candidates.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
+          ))}
+        </select>
+        <Btn small tone="primary" disabled={!villaNo || !pick || busy} onClick={() => void add()}>
+          {busy ? 'Adding…' : 'Add'}
+        </Btn>
+      </div>
+      {villa.trim() && !villaNo ? <p className="text-[11px] text-amber-300">Villa numbers are {VILLA_MIN} to {VILLA_MAX}.</p> : null}
+      {msg ? <p className={`text-[11px] ${msg.tone === 'ok' ? 'text-emerald-300' : 'text-amber-300'}`}>{msg.text}</p> : null}
     </div>
   );
 }

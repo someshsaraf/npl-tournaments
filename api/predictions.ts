@@ -61,7 +61,8 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     return;
   }
   const open = (await db.ref(`${predictionsOpenPath(sport)}/${category.id}`).get()).val() === true;
-  if (!open) {
+  // Staff can add a prediction by hand (e.g. one a villa made that went missing) even when closed.
+  if (!open && !admin) {
     res.status(403).json({ error: `Predictions for ${category.label} are closed.` });
     return;
   }
