@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { CheckCircle2, Crown, Home, Lock, Sparkles } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { CheckCircle2, Crown, Home, Lock, Sparkles, Target } from 'lucide-react';
 import {
   VILLA_MAX,
   VILLA_MIN,
@@ -37,9 +37,9 @@ function save(key: string, value: unknown) {
 
 /**
  * Residents predict each category's winner — one prediction per villa per
- * category. Everyone sees only the leading prediction and its count;
- * the full list of players/pairs shows while picking. Villa numbers go to
- * the server only.
+ * category, and everyone sees the live meter: the crowd favourite, a
+ * stacked bar of every player's share, and each player's % and count.
+ * Villa numbers go to the server only.
  */
 export function PredictionsView({ sport, heading }: { sport: PredictionSport; heading?: boolean }) {
   // The ballot is copied from the draw when predictions open — no published schedule needed.
@@ -136,6 +136,34 @@ export function PredictionsView({ sport, heading }: { sport: PredictionSport; he
   );
 }
 
+/** One colour per player/pair, in ballot order (bar segment, dot and row fill). */
+const PALETTE = [
+  { bar: 'bg-emerald-400', dot: 'bg-emerald-500', fill: 'bg-emerald-100', text: 'text-emerald-700' },
+  { bar: 'bg-sky-400', dot: 'bg-sky-500', fill: 'bg-sky-100', text: 'text-sky-700' },
+  { bar: 'bg-amber-400', dot: 'bg-amber-500', fill: 'bg-amber-100', text: 'text-amber-700' },
+  { bar: 'bg-rose-400', dot: 'bg-rose-500', fill: 'bg-rose-100', text: 'text-rose-700' },
+  { bar: 'bg-violet-400', dot: 'bg-violet-500', fill: 'bg-violet-100', text: 'text-violet-700' },
+  { bar: 'bg-teal-400', dot: 'bg-teal-500', fill: 'bg-teal-100', text: 'text-teal-700' },
+  { bar: 'bg-orange-400', dot: 'bg-orange-500', fill: 'bg-orange-100', text: 'text-orange-700' },
+  { bar: 'bg-indigo-400', dot: 'bg-indigo-500', fill: 'bg-indigo-100', text: 'text-indigo-700' }
+];
+const colour = (i: number) => PALETTE[i % PALETTE.length];
+
+/** "+N" for a few seconds whenever new predictions arrive. */
+function useRecentGain(total: number): number {
+  const prev = useRef(total);
+  const [gain, setGain] = useState(0);
+  useEffect(() => {
+    const diff = total - prev.current;
+    prev.current = total;
+    if (diff <= 0) return;
+    setGain((g) => g + diff);
+    const t = window.setTimeout(() => setGain(0), 4000);
+    return () => window.clearTimeout(t);
+  }, [total]);
+  return gain;
+}
+
 function CategoryMeter({
   sport,
   category,
@@ -157,9 +185,14 @@ function CategoryMeter({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const total = Object.values(counts).reduce((a, b) => a + b, 0);
+  const gain = useRecentGain(total);
   const top = Math.max(0, ...Object.values(counts));
-  // Only the leading prediction is shown (all of them when tied).
-  const leaders = top > 0 ? category.candidates.filter((c) => (counts[c.id] ?? 0) === top) : [];
+  const players = category.candidates.map((c, i) => {
+    const n = counts[c.id] ?? 0;
+    return { ...c, n, pct: total ? Math.round((n / total) * 100) : 0, colour: colour(i), leader: n > 0 && n === top };
+  });
+  const leaders = players.filter((p) => p.leader);
+  const rows = [...players].sort((a, b) => b.n - a.n);
   const canVote = isOpen && !mine;
   const villaNo = normalizeVilla(villa);
 
@@ -191,13 +224,20 @@ function CategoryMeter({
     }
   };
 
+  const two = players.length === 2 && total > 0;
+
   return (
     <section className="rounded-2xl border border-line bg-white p-4 sm:p-5 shadow-sm space-y-3">
       <header className="flex items-start justify-between gap-3">
-        <div>
+        <div className="min-w-0">
           <h3 className="text-base font-black text-ink">{category.label}</h3>
           <p className="text-xs text-slate-500 tabular-nums">
-            {total} {total === 1 ? 'prediction' : 'predictions'} so far
+            {total} {total === 1 ? 'villa has' : 'villas have'} predicted
+            {gain > 0 ? (
+              <span key={total} className="npl-badge-pop ml-2 inline-block font-black text-emerald-600">
+                +{gain}
+              </span>
+            ) : null}
           </p>
         </div>
         {isOpen ? (
@@ -211,52 +251,94 @@ function CategoryMeter({
         )}
       </header>
 
-      {/* The meter: just the top prediction and how many villas made it. */}
-      <div className="rounded-xl bg-gradient-to-r from-amber-50 to-yellow-50 border border-amber-200 px-3.5 py-3">
-        <p className="text-[10px] font-black uppercase tracking-[0.14em] text-amber-700">
-          {isOpen ? 'Top prediction' : 'Residents predicted'}
-        </p>
+      {/* Crowd favourite + every player's share in one stacked bar. */}
+      <div className="rounded-xl bg-slate-50 px-3 py-2.5 space-y-2">
         {leaders.length ? (
-          <div className="mt-1 flex items-end justify-between gap-3">
-            <p className="min-w-0 text-lg font-black leading-tight text-ink">
-              <Crown className="inline size-4 mr-1.5 -mt-1 text-amber-500" aria-hidden />
-              {leaders.map((c) => c.name).join(' · ')}
-              {leaders.length > 1 ? <span className="ml-1.5 text-xs font-bold text-amber-700">(tied)</span> : null}
+          <div className="flex items-baseline justify-between gap-3">
+            <p className="min-w-0 text-xs font-bold text-slate-600">
+              <Crown className="inline size-3.5 mr-1 -mt-0.5 text-amber-500" aria-hidden />
+              {leaders.length > 1 ? 'Tied favourites: ' : 'Crowd favourite: '}
+              {leaders.map((p, i) => (
+                <span key={p.id} className={`font-black ${p.colour.text}`}>
+                  {i > 0 ? ' · ' : ''}
+                  {p.name}
+                </span>
+              ))}
             </p>
-            <p className="shrink-0 text-right leading-none">
-              <span className="portal-display text-3xl text-amber-600 tabular-nums">{top}</span>
-              <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                {top === 1 ? 'prediction' : 'predictions'}
-              </span>
-            </p>
+            <span className="shrink-0 text-lg font-black tabular-nums text-ink">{leaders[0].pct}%</span>
           </div>
         ) : (
-          <p className="mt-1 text-sm text-slate-500">No predictions yet — be the first.</p>
+          <p className="text-xs font-bold text-slate-500">
+            <Sparkles className="inline size-3.5 mr-1 -mt-0.5 text-amber-500" aria-hidden />
+            No predictions yet — be the first!
+          </p>
         )}
+        <div className="flex h-2.5 overflow-hidden rounded-full bg-slate-200" aria-hidden>
+          {total > 0
+            ? players.map((p) =>
+                p.n > 0 ? (
+                  <span key={p.id} className={`${p.colour.bar} h-full transition-[width] duration-700 border-r border-white last:border-r-0`} style={{ width: `${(p.n / total) * 100}%` }} />
+                ) : null
+              )
+            : null}
+        </div>
+        {two ? (
+          <div className="flex justify-between gap-2 text-[11px] font-bold">
+            <span className={players[0].colour.text}>
+              {players[0].pct}% · {players[0].name}
+            </span>
+            <span className={players[1].colour.text}>
+              {players[1].name} · {players[1].pct}%
+            </span>
+          </div>
+        ) : null}
       </div>
 
-      {canVote ? (
-        <ul className="space-y-1.5" role="radiogroup" aria-label={`Pick the ${category.label} winner`}>
-          {category.candidates.map((c) => {
-            const selected = pick === c.id;
-            return (
-              <li key={c.id}>
+      <ul className="space-y-1.5" role={canVote ? 'radiogroup' : undefined} aria-label={canVote ? `Pick the ${category.label} winner` : undefined}>
+        {rows.map((p) => {
+          const selected = pick === p.id;
+          const isMine = mine?.pick === p.id;
+          const inner = (
+            <>
+              <span
+                className={`absolute inset-y-0 left-0 rounded-xl ${p.colour.fill} transition-[width] duration-700`}
+                style={{ width: `${p.pct}%` }}
+                aria-hidden
+              />
+              <span className="relative flex items-center justify-between gap-3 px-3 py-2">
+                <span className="flex min-w-0 items-center gap-2 text-sm font-bold text-ink">
+                  <span className={`size-2 shrink-0 rounded-full ${p.colour.dot}`} aria-hidden />
+                  <span className="truncate">{p.name}</span>
+                  {p.leader ? <Crown className="size-3.5 shrink-0 text-amber-500" aria-label="Crowd favourite" /> : null}
+                  {isMine ? <CheckCircle2 className="size-3.5 shrink-0 text-emerald-600" aria-label="Your prediction" /> : null}
+                </span>
+                <span className="shrink-0 text-xs font-bold tabular-nums text-slate-600">
+                  {p.pct}% <span className="font-normal text-slate-400">({p.n})</span>
+                </span>
+              </span>
+            </>
+          );
+          return (
+            <li key={p.id}>
+              {canVote ? (
                 <button
                   type="button"
                   role="radio"
                   aria-checked={selected}
-                  onClick={() => setPick(c.id)}
-                  className={`w-full rounded-xl border px-3 py-2 text-left text-sm font-bold text-ink transition-colors ${
-                    selected ? 'border-emerald-500 bg-emerald-50 ring-2 ring-emerald-300' : 'border-line hover:border-emerald-300'
+                  onClick={() => setPick(p.id)}
+                  className={`relative w-full overflow-hidden rounded-xl border text-left transition-colors ${
+                    selected ? 'border-emerald-500 ring-2 ring-emerald-300' : 'border-line hover:border-emerald-300'
                   }`}
                 >
-                  {c.name}
+                  {inner}
                 </button>
-              </li>
-            );
-          })}
-        </ul>
-      ) : null}
+              ) : (
+                <div className={`relative overflow-hidden rounded-xl border ${isMine ? 'border-emerald-400' : 'border-line'}`}>{inner}</div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
 
       {mine ? (
         <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
@@ -264,15 +346,15 @@ function CategoryMeter({
           Villa {mine.villa} predicted {category.candidates.find((c) => c.id === mine.pick)?.name ?? 'a winner'}.
         </p>
       ) : canVote ? (
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-3">
           <button
             type="button"
             onClick={submit}
             disabled={!pick || busy}
             className="inline-flex items-center gap-1.5 rounded-full bg-emerald-600 px-4 py-2 text-xs font-black uppercase tracking-wide text-white shadow-sm hover:bg-emerald-700 disabled:opacity-40"
           >
-            <Sparkles className="size-3.5" aria-hidden />
-            {busy ? 'Saving…' : villaNo ? `Predict as villa ${villaNo}` : 'Predict'}
+            <Target className="size-3.5" aria-hidden />
+            {busy ? 'Saving…' : pick && villaNo ? `Predict as villa ${villaNo}` : 'Predict'}
           </button>
           {!pick ? <span className="text-xs text-slate-500">Tap a name to pick your winner.</span> : null}
         </div>
