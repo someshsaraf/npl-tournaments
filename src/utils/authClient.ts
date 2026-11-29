@@ -8,6 +8,8 @@ export type SessionInfo = {
   /** Set once this device has entered the community code. `deviceId` is random — not a person. */
   access: { deviceId: string } | null;
   admin: { role: 'admin' } | null;
+  /** Staff switched the community code off: a pass was handed out on this request. */
+  granted?: boolean;
 };
 
 async function postJson<T>(url: string, body: unknown): Promise<T> {
@@ -42,10 +44,10 @@ export async function fetchSession(): Promise<SessionInfo> {
   const res = await fetch('/api/auth/me');
   if (!res.ok) return { access: null, admin: null };
   const data = (await res.json()) as Partial<SessionInfo>;
-  return { access: data.access ?? null, admin: data.admin ?? null };
+  return { access: data.access ?? null, admin: data.admin ?? null, granted: data.granted === true };
 }
 
-export type AccessCodeInfo = { source: 'env' | 'custom'; updatedAt: string | null; configured: boolean };
+export type AccessCodeInfo = { source: 'env' | 'custom'; updatedAt: string | null; configured: boolean; required: boolean };
 
 export async function fetchAccessCodeInfo(): Promise<AccessCodeInfo> {
   const res = await fetch('/api/auth/admin-access-info');
@@ -56,4 +58,9 @@ export async function fetchAccessCodeInfo(): Promise<AccessCodeInfo> {
 /** Staff: replace the community code (signs every device out). */
 export function setCommunityAccessCode(code: string): Promise<{ ok: true }> {
   return postJson('/api/auth/admin-set-access-code', { code });
+}
+
+/** Staff: switch the community code on (everyone needs it) or off (everyone gets straight in). */
+export function setAccessCodeRequired(required: boolean): Promise<{ ok: true } & AccessCodeInfo> {
+  return postJson('/api/auth/admin-set-access-required', { required });
 }

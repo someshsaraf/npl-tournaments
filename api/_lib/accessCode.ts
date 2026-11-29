@@ -11,13 +11,18 @@ import { hashSecret, verifySecret } from './secrets.js';
  *   data) and bumps `access/version`, which signs every device out.
  *   Case- and spacing-insensitive, so it's easy to type on a TV remote.
  *
+ * Staff can also switch the community code off (`access/disabled`): then
+ * every device gets a resident pass automatically (GET /api/auth/me) and
+ * the site opens without a code. Switching it back on bumps the version, so
+ * those passes stop working and everyone needs the code again.
+ *
  * Admin code (staff): fixed, ADMIN_CODE_HASH in .env (bcrypt + AUTH_PEPPER,
  * from `node scripts/hash-admin-password.mjs --generate`).
  */
 
 const STORE_PATH = 'access';
 
-type StoredAccess = { codeHash?: string; version?: number; updatedAt?: string };
+type StoredAccess = { codeHash?: string; version?: number; updatedAt?: string; disabled?: boolean };
 
 function stored(): StoredAccess {
   const v = getStore().get(STORE_PATH);
@@ -58,15 +63,38 @@ export async function setCommunityCode(raw: unknown): Promise<void> {
   const code = normalizeCommunityCode(raw);
   if (!code) throw new Error('The access code must be 6–64 characters.');
   getStore().set(STORE_PATH, {
+    ...stored(),
     codeHash: await hashSecret(code),
     version: getAccessCodeVersion() + 1,
     updatedAt: new Date().toISOString()
   });
 }
 
-export function communityCodeInfo(): { source: 'env' | 'custom'; updatedAt: string | null } {
+/** False when staff have switched the community code off — residents get in without one. */
+export function communityCodeRequired(): boolean {
+  return stored().disabled !== true;
+}
+
+/**
+ * Switch the community code on or off. Turning it back on signs out every
+ * device that got in without it.
+ */
+export function setCommunityCodeRequired(required: boolean): void {
   const s = stored();
-  return { source: s.codeHash ? 'custom' : 'env', updatedAt: s.updatedAt ?? null };
+  if (communityCodeRequired() === required) return;
+  const next: StoredAccess = { ...s, updatedAt: new Date().toISOString() };
+  if (required) {
+    delete next.disabled;
+    next.version = getAccessCodeVersion() + 1;
+  } else {
+    next.disabled = true;
+  }
+  getStore().set(STORE_PATH, next);
+}
+
+export function communityCodeInfo(): { source: 'env' | 'custom'; updatedAt: string | null; required: boolean } {
+  const s = stored();
+  return { source: s.codeHash ? 'custom' : 'env', updatedAt: s.updatedAt ?? null, required: communityCodeRequired() };
 }
 
 export function adminCodeHash(): string {

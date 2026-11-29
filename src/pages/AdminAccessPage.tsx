@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Copy, RefreshCw } from 'lucide-react';
 import { AdminNav } from '../components/AdminNav';
 import { Btn, ConfirmBtn, FieldLabel, Notice, Panel, inputCls } from '../components/tournamentAdmin/ui';
-import { fetchAccessCodeInfo, setCommunityAccessCode, type AccessCodeInfo } from '../utils/authClient';
+import { fetchAccessCodeInfo, setAccessCodeRequired, setCommunityAccessCode, type AccessCodeInfo } from '../utils/authClient';
 
 const WORDS = [
   'ace', 'rally', 'smash', 'volley', 'serve', 'spin', 'lob', 'drop', 'court', 'net', 'deuce', 'match',
@@ -53,9 +53,48 @@ export default function AdminAccessPage() {
     }
   };
 
+  const setRequired = async (required: boolean) => {
+    setError(null);
+    try {
+      setInfo(await setAccessCodeRequired(required));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not change the setting.');
+    }
+  };
+
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 p-4 sm:p-8 font-sans space-y-6 max-w-3xl mx-auto">
       <AdminNav subtitle="Access" />
+
+      <Panel
+        title="Require an access code"
+        subtitle="When off, anyone opening the site goes straight in — no code. Staff pages still need the admin code."
+      >
+        {info === null ? (
+          <p className="text-sm text-slate-400">Loading…</p>
+        ) : info.required ? (
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="rounded-full bg-emerald-500/20 px-3 py-1 text-xs font-black uppercase tracking-wide text-emerald-300">
+              On — the code is needed
+            </span>
+            <ConfirmBtn onConfirm={() => void setRequired(false)} confirmLabel="Let everyone in without a code?">
+              Turn off
+            </ConfirmBtn>
+          </div>
+        ) : (
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="rounded-full bg-amber-500/20 px-3 py-1 text-xs font-black uppercase tracking-wide text-amber-300">
+              Off — anyone can open the site
+            </span>
+            <ConfirmBtn tone="primary" onConfirm={() => void setRequired(true)} confirmLabel="Sign out code-free devices and require the code?">
+              Turn on
+            </ConfirmBtn>
+          </div>
+        )}
+        <p className="text-[11px] text-slate-500">
+          Turning it back on signs out every device that got in without the code; they'll need the community code below.
+        </p>
+      </Panel>
 
       <Panel
         title="Community access code"

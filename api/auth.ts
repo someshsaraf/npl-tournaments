@@ -13,10 +13,12 @@ import {
   clearFailures,
   communityCodeConfigured,
   communityCodeInfo,
+  communityCodeRequired,
   getAccessCodeVersion,
   isThrottled,
   recordFailure,
   setCommunityCode,
+  setCommunityCodeRequired,
   verifyAdminCode,
   verifyCommunityCode
 } from './_lib/accessCode.js';
@@ -27,9 +29,12 @@ import {
  *                                    code also works here → staff pass ({ admin: true })
  *   POST admin-login       { code }  admin code → staff pass (+ community access)
  *   POST logout                      lock this device
- *   GET  me                          { access, admin }
+ *   GET  me                          { access, admin, codeRequired } — while the community
+ *                                    code is switched off, a device without a pass gets one
+ *                                    here ({ granted: true })
  *   GET  admin-access-info           staff: where the community code comes from
  *   POST admin-set-access-code { code }  staff: change the community code
+ *   POST admin-set-access-required { required }  staff: switch the community code on/off
  */
 
 const WRONG_CODE = 'That code is not right.';
@@ -110,10 +115,22 @@ async function handleLogout(req: ApiRequest, res: ApiResponse) {
 
 async function handleMe(req: ApiRequest, res: ApiResponse) {
   if (req.method !== 'GET') return methodNotAllowed(res);
-  const [access, admin] = await Promise.all([getAccessSession(req), getAdminSession(req)]);
+  const [existing, admin] = await Promise.all([getAccessSession(req), getAdminSession(req)]);
+  const required = communityCodeRequired();
+  let access = existing;
+  let granted = false;
+  // Code switched off: let this device straight in with a resident pass.
+  if (!access && !required) {
+    access = { role: 'community', sid: randomUUID(), v: getAccessCodeVersion() };
+    await setAccessSession(res, access);
+    granted = true;
+  }
+  res.setHeader('Cache-Control', 'no-store');
   res.status(200).json({
     access: access ? { deviceId: access.sid } : null,
-    admin: admin ? { role: 'admin' } : null
+    admin: admin ? { role: 'admin' } : null,
+    codeRequired: required,
+    ...(granted ? { granted: true } : {})
   });
 }
 
@@ -141,13 +158,26 @@ async function handleAdminSetAccessCode(req: ApiRequest, res: ApiResponse) {
   res.status(200).json({ ok: true, ...communityCodeInfo() });
 }
 
+async function handleAdminSetAccessRequired(req: ApiRequest, res: ApiResponse) {
+  if (req.method !== 'POST') return methodNotAllowed(res);
+  if (!(await requireAdmin(req, res))) return;
+  const required = (req.body as { required?: unknown } | undefined)?.required;
+  if (typeof required !== 'boolean') {
+    res.status(400).json({ error: 'Say whether the code is required (true or false).' });
+    return;
+  }
+  setCommunityCodeRequired(required);
+  res.status(200).json({ ok: true, ...communityCodeInfo(), configured: communityCodeConfigured() });
+}
+
 const ROUTES: Record<string, (req: ApiRequest, res: ApiResponse) => Promise<void>> = {
   access: handleAccess,
   'admin-login': handleAdminLogin,
   logout: handleLogout,
   me: handleMe,
   'admin-access-info': handleAdminAccessInfo,
-  'admin-set-access-code': handleAdminSetAccessCode
+  'admin-set-access-code': handleAdminSetAccessCode,
+  'admin-set-access-required': handleAdminSetAccessRequired
 };
 
 export default async function handler(req: ApiRequest, res: ApiResponse) {

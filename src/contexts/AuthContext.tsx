@@ -24,6 +24,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const refresh = useCallback(async () => {
     try {
       const session = await fetchSession();
+      // Code switched off: the pass was just handed out, so reopen the live-data
+      // socket (it may have connected before the pass existed).
+      if (session.granted) reconnectRealtime();
       setDeviceId(session.access?.deviceId ?? null);
       setAdmin(!!session.admin);
     } catch {
