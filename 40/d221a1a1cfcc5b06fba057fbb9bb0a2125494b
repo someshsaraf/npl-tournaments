@@ -1,0 +1,22 @@
+api/predictions.ts
+  s_817f7292661c84::t_018efb59df6312 16-21,38,47-50,109-122
+  s_817f7292661c84::t_5afc0f48f2f636 123
+src/components/tournament/PredictionsView.tsx
+  s_817f7292661c84::t_aeb2cf4ef945bd 56-59,81-90,143,152-170,378-380
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "40d221a1a1cfcc5b06fba057fbb9bb0a2125494b",
+  "prompts": {},
+  "sessions": {
+    "s_817f7292661c84": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "74f2b191-ef87-4df8-b61c-05c66d09126e",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Somesh Saraf <somesh.saraf@gmail.com>"
+    }
+  }
+}
