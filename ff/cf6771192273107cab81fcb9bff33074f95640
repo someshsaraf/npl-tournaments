@@ -1,0 +1,30 @@
+api/_lib/accessCode.ts
+  s_817f7292661c84::t_1ec8dfafea2484 14-18,25,66,73-91,93-95,97
+  s_817f7292661c84::t_418dd1335b8c2f 92
+src/utils/authClient.ts
+  s_817f7292661c84::t_4b1dce616d2d36 11-12,47,50,62-65
+  s_817f7292661c84::t_d37038a751cff2 66
+api/auth.ts
+  s_817f7292661c84::t_1ec8dfafea2484 16,21,32-34,37,118-128,131-133,161-172,179-180
+src/contexts/AuthContext.tsx
+  s_817f7292661c84::t_4b1dce616d2d36 27-29
+src/pages/AdminAccessPage.tsx
+  s_817f7292661c84::t_4b1dce616d2d36 5,56-64,69-97
+  s_817f7292661c84::t_b7e3e0b849a6fc 98
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ffcf6771192273107cab81fcb9bff33074f95640",
+  "prompts": {},
+  "sessions": {
+    "s_817f7292661c84": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "74f2b191-ef87-4df8-b61c-05c66d09126e",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Somesh Saraf <somesh.saraf@gmail.com>"
+    }
+  }
+}
