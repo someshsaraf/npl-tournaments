@@ -117,7 +117,7 @@ export function parseUnavailable(text: string): Unavailable[] {
   text.split(/\r?\n/).forEach((raw, i) => {
     const line = raw.trim();
     if (!line) return;
-    const bad = () => new Error(`Availability line ${i + 1} should look like "Somesh: 2026-12-04" or "Anand: mornings".`);
+    const bad = () => new Error(`Availability line ${i + 1} should look like "Somesh: 2026-12-04", "Anand: 2026-12-05, evening" or "Shyam: mornings".`);
     const colon = line.indexOf(':');
     let name: string;
     let rest: string;
@@ -143,7 +143,11 @@ export function parseUnavailable(text: string): Unavailable[] {
         else if (w !== 'all' && w !== 'every' && w !== 'day') throw bad();
       }
       if (!b.date && !b.part) throw bad();
-      blocked.push(b);
+      // "2026-12-05, evening" — a bare morning/evening right after a bare
+      // date narrows that date rather than meaning every evening.
+      const prev = blocked[blocked.length - 1];
+      if (b.part && !b.date && prev?.date && !prev.part) prev.part = b.part;
+      else blocked.push(b);
     }
     if (!name || blocked.length === 0) throw bad();
     out.push({ name, blocked });

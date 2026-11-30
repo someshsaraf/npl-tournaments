@@ -283,7 +283,7 @@ function TimetablePanel({
             rows={4}
             spellCheck={false}
             className={`${inputCls} font-mono text-xs`}
-            placeholder={'Somesh: 2026-12-04\nAnand: 2026-12-05 morning\nShyam: mornings'}
+            placeholder={'Somesh: 2026-12-04\nAnand: 2026-12-05, evening\nShyam: mornings'}
           />
           <span className="text-[11px] text-slate-500">
             First name or full name, then a date (whole day), a date + morning/evening, or just mornings / evenings
