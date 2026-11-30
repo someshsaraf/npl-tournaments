@@ -58,6 +58,8 @@ type Section = {
   badge?: string;
   /** Link elsewhere instead of a sub-page (Photos, Register). */
   href?: string;
+  /** Hidden from the landing tiles (nothing to show yet) — its page still opens from a link. */
+  hidden?: boolean;
   render?: () => ReactNode;
 };
 
@@ -169,19 +171,16 @@ export default function TournamentHubPage({ sport, extraTabs = [] }: { sport: Sp
         </div>
       )
     },
-    ...(ballotShown.length || predictionsOpen
-      ? [
-          {
-            key: 'predictions',
-            title: 'Predict the Champions',
-            detail: predictionsOpen ? `Open now · ${predictionCount} predictions` : `Closed · ${predictionCount} predictions`,
-            icon: Sparkles,
-            tone: 'violet' as const,
-            badge: predictionsOpen ? 'Open' : undefined,
-            render: () => <PredictionsView sport={sport} />
-          }
-        ]
-      : []),
+    {
+      key: 'predictions',
+      title: 'Predict the Champions',
+      detail: predictionsOpen ? `Open now · ${predictionCount} predictions` : `Closed · ${predictionCount} predictions`,
+      icon: Sparkles,
+      tone: 'violet',
+      badge: predictionsOpen ? 'Open' : undefined,
+      hidden: !(ballotShown.length || predictionsOpen),
+      render: () => <PredictionsView sport={sport} />
+    },
     {
       key: 'schedule',
       title: 'Schedule',
@@ -199,35 +198,35 @@ export default function TournamentHubPage({ sport, extraTabs = [] }: { sport: Sp
       badge: onCourt ? 'Live' : undefined,
       render: () => <LiveView sport={sport} />
     },
-    ...(champions.length
-      ? [
-          {
-            key: 'champions',
-            title: 'Hall of Champions',
-            detail: `${champions.length} past champions`,
-            icon: Trophy,
-            tone: 'amber' as const,
-            render: () => <PastChampions sport={sport} />
-          }
-        ]
-      : []),
-    ...(published
-      ? [
-          {
-            key: 'knockouts',
-            title: 'Knockouts',
-            detail: 'Semifinals & finals',
-            icon: GitBranch,
-            tone: 'slate' as const,
-            render: () => <TournamentBracketView ctx={ctx!} live={live} />
-          }
-        ]
-      : []),
+    {
+      key: 'champions',
+      title: 'Hall of Champions',
+      detail: `${champions.length} past champions`,
+      icon: Trophy,
+      tone: 'amber',
+      hidden: champions.length === 0,
+      render: () => (champions.length ? <PastChampions sport={sport} /> : <ComingSoon loaded={loaded} />)
+    },
+    {
+      key: 'knockouts',
+      title: 'Knockouts',
+      detail: 'Semifinals & finals',
+      icon: GitBranch,
+      tone: 'slate',
+      hidden: !published,
+      render: () => (ctx ? <TournamentBracketView ctx={ctx} live={live} /> : <ComingSoon loaded={loaded} />)
+    },
     ...extraTabs.map((t) => ({ key: t.key, title: t.label, detail: '', icon: ScrollText, tone: 'slate' as const, render: t.render })),
     { key: 'recordings', title: 'Recordings', detail: 'Watch past matches', icon: Video, tone: 'slate', render: () => <RecordingsView sport={sport} /> },
-    ...(published
-      ? [{ key: 'rules', title: 'Rules', detail: 'Scoring & format', icon: ScrollText, tone: 'slate' as const, render: () => <TournamentRulesView ctx={ctx!} /> }]
-      : []),
+    {
+      key: 'rules',
+      title: 'Rules',
+      detail: 'Scoring & format',
+      icon: ScrollText,
+      tone: 'slate',
+      hidden: !published,
+      render: () => (ctx ? <TournamentRulesView ctx={ctx} /> : <ComingSoon loaded={loaded} />)
+    },
     { key: 'photos', title: 'Photos', detail: 'From the courts', icon: Camera, tone: 'slate', href: `/photos?sport=${slug}` }
   ];
 
@@ -304,7 +303,7 @@ export default function TournamentHubPage({ sport, extraTabs = [] }: { sport: Sp
       <Reveal delayMs={80} className="relative z-10">
         <nav aria-label={`${card.label} sections`} className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
           {sections
-            .filter((s) => s.key !== 'register')
+            .filter((s) => s.key !== 'register' && !s.hidden)
             .map((s, i) => (
               <SectionTile key={s.key} s={s} to={s.href ?? `/${slug}/${s.key}`} featured={i < 2} />
             ))}

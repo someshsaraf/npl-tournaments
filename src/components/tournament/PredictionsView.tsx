@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { CheckCircle2, Crown, Home, Lock, Sparkles, Target } from 'lucide-react';
+import { CheckCircle2, Crown, Flame, Home, Lock, Sparkles, Target } from 'lucide-react';
 import {
   VILLA_MAX,
   VILLA_MIN,
@@ -130,6 +130,8 @@ export function PredictionsView({ sport, heading }: { sport: PredictionSport; he
         </div>
       ) : null}
 
+      <FavouritesBoard categories={shown} tallies={tallies} />
+
       <div className="grid gap-4 md:grid-cols-2">
         {shown.map((c) => (
           <CategoryMeter
@@ -146,6 +148,136 @@ export function PredictionsView({ sport, heading }: { sport: PredictionSport; he
         ))}
       </div>
     </div>
+  );
+}
+
+/**
+ * Crowd favourites: one card per category with a speedometer whose needle
+ * sweeps to the leader's share, the leading name big, and flames that grow
+ * with the lead — a runaway favourite (50%+) is "on fire".
+ */
+function FavouritesBoard({
+  categories,
+  tallies
+}: {
+  categories: PredictionCategory[];
+  tallies: Record<string, Record<string, number>>;
+}) {
+  if (categories.length === 0) return null;
+  return (
+    <section aria-label="Crowd favourites" className="space-y-2">
+      <h3 className="flex items-center gap-2 text-xs font-black uppercase tracking-[0.16em] text-ink">
+        <Flame className="size-4 text-orange-500" aria-hidden />
+        Crowd favourites
+        <span className="h-px flex-1 bg-line" aria-hidden />
+      </h3>
+      <div className="-mx-1 flex snap-x gap-3 overflow-x-auto px-1 pb-2 sm:grid sm:grid-cols-2 sm:overflow-visible lg:grid-cols-3">
+        {categories.map((c) => (
+          <FavouriteCard key={c.id} category={c} counts={tallies[c.id] ?? {}} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function FavouriteCard({ category, counts }: { category: PredictionCategory; counts: Record<string, number> }) {
+  const total = Object.values(counts).reduce((a, b) => a + b, 0);
+  const top = Math.max(0, ...Object.values(counts));
+  const leaders = top > 0 ? category.candidates.filter((c) => (counts[c.id] ?? 0) === top) : [];
+  const pct = total ? Math.round((top / total) * 100) : 0;
+  // Needle sweeps in from zero after mounting (and on every change).
+  const [shownPct, setShownPct] = useState(0);
+  useEffect(() => {
+    const t = window.setTimeout(() => setShownPct(pct), 120);
+    return () => window.clearTimeout(t);
+  }, [pct]);
+  const heat = leaders.length === 0 ? 0 : pct >= 50 ? 3 : pct >= 35 ? 2 : 1;
+  const angle = -90 + (shownPct / 100) * 180;
+
+  // Semicircle 0..180°, radius 70, centre (90, 90).
+  const arc = (from: number, to: number) => {
+    const p = (deg: number) => {
+      const r = ((deg - 180) * Math.PI) / 180;
+      return `${90 + 70 * Math.cos(r)} ${90 + 70 * Math.sin(r)}`;
+    };
+    return `M ${p(from)} A 70 70 0 0 1 ${p(to)}`;
+  };
+
+  return (
+    <article className="relative min-w-[16rem] snap-start overflow-hidden rounded-3xl bg-gradient-to-b from-slate-950 via-slate-900 to-[#2a1206] p-4 text-white shadow-lg sm:min-w-0">
+      {/* Fire */}
+      {heat > 0 ? (
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-3/4" aria-hidden>
+          <span className="npl-flame h-[85%] w-[70%] bg-[radial-gradient(ellipse_at_bottom,_#f97316_0%,_#dc2626_45%,_transparent_70%)] opacity-70" />
+          {heat >= 2 ? (
+            <span className="npl-flame h-[70%] w-[45%] bg-[radial-gradient(ellipse_at_bottom,_#fbbf24_0%,_#f97316_50%,_transparent_72%)]" style={{ animationDelay: '-0.5s', animationDuration: '1.1s' }} />
+          ) : null}
+          {heat >= 3 ? (
+            <>
+              <span className="npl-flame h-[55%] w-[25%] bg-[radial-gradient(ellipse_at_bottom,_#fef08a_0%,_#fbbf24_45%,_transparent_70%)]" style={{ animationDelay: '-0.2s', animationDuration: '0.9s' }} />
+              {[12, 30, 52, 70, 86].map((left, i) => (
+                <span key={left} className="npl-ember" style={{ left: `${left}%`, animationDelay: `${i * 0.45}s`, ['--drift' as string]: `${i % 2 ? -14 : 12}px` }} />
+              ))}
+            </>
+          ) : null}
+        </div>
+      ) : null}
+
+      <div className="relative space-y-1 text-center">
+        <p className="text-[10px] font-black uppercase tracking-[0.18em] text-amber-300/90">{category.label}</p>
+
+        {/* Speedometer */}
+        <svg viewBox="0 0 180 104" className="mx-auto w-44" role="img" aria-label={leaders.length ? `${pct}% back the favourite` : 'No predictions yet'}>
+          <defs>
+            <linearGradient id={`g-${category.id}`} x1="0" x2="1" y1="0" y2="0">
+              <stop offset="0%" stopColor="#22c55e" />
+              <stop offset="50%" stopColor="#f59e0b" />
+              <stop offset="100%" stopColor="#ef4444" />
+            </linearGradient>
+          </defs>
+          <path d={arc(0, 180)} fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth="14" strokeLinecap="round" />
+          {shownPct > 0 ? (
+            <path
+              d={arc(0, Math.max(1, (shownPct / 100) * 180))}
+              fill="none"
+              stroke={`url(#g-${category.id})`}
+              strokeWidth="14"
+              strokeLinecap="round"
+              style={{ transition: 'all 1.4s ease-out' }}
+            />
+          ) : null}
+          {[0, 45, 90, 135, 180].map((d) => {
+            const r = ((d - 180) * Math.PI) / 180;
+            return (
+              <line key={d} x1={90 + 52 * Math.cos(r)} y1={90 + 52 * Math.sin(r)} x2={90 + 58 * Math.cos(r)} y2={90 + 58 * Math.sin(r)} stroke="rgba(255,255,255,0.35)" strokeWidth="2" />
+            );
+          })}
+          <g className="npl-gauge-needle" style={{ transform: `rotate(${angle}deg)`, transformOrigin: '90px 90px' }}>
+            <line x1="90" y1="90" x2="90" y2="30" stroke="#fde047" strokeWidth="4" strokeLinecap="round" />
+          </g>
+          <circle cx="90" cy="90" r="8" fill="#fde047" stroke="#0f172a" strokeWidth="3" />
+        </svg>
+
+        {leaders.length ? (
+          <>
+            <p className="portal-display text-3xl leading-none tracking-wide drop-shadow-[0_2px_10px_rgba(249,115,22,0.6)]">
+              {leaders.map((l) => l.name).join(' · ')}
+            </p>
+            <p className="text-xs font-bold text-white [text-shadow:0_1px_6px_rgba(0,0,0,0.85)]">
+              <span className="text-base font-black text-white tabular-nums">{pct}%</span>
+              {leaders.length > 1 ? ' each (tied)' : ''} · {top} of {total} {total === 1 ? 'prediction' : 'predictions'}
+            </p>
+            {heat === 3 ? (
+              <p className="inline-flex items-center gap-1 rounded-full bg-orange-500/90 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider">
+                <Flame className="size-3" aria-hidden /> On fire
+              </p>
+            ) : null}
+          </>
+        ) : (
+          <p className="text-sm font-bold text-white/60">No predictions yet — be the first</p>
+        )}
+      </div>
+    </article>
   );
 }
 

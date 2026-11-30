@@ -474,7 +474,48 @@ html.npl-live-ios-chrome-collapse body {
   animation: npl-live-end-winner-pulse 1.6s ease-in-out infinite;
 }
 
+
+/* Prediction favourites: flickering flames, rising embers, needle sweep. */
+@keyframes npl-flame {
+  0%, 100% { transform: translateX(-50%) scale(1, 1) rotate(-2deg); opacity: 0.9; }
+  25% { transform: translateX(-52%) scale(1.06, 1.18) rotate(3deg); opacity: 1; }
+  50% { transform: translateX(-48%) scale(0.94, 1.05) rotate(-4deg); opacity: 0.85; }
+  75% { transform: translateX(-51%) scale(1.04, 1.22) rotate(2deg); opacity: 1; }
+}
+.npl-flame {
+  position: absolute;
+  bottom: -10%;
+  left: 50%;
+  border-radius: 50% 50% 35% 35% / 65% 65% 35% 35%;
+  filter: blur(6px);
+  transform: translateX(-50%);
+  transform-origin: 50% 100%;
+  animation: npl-flame 1.4s ease-in-out infinite;
+  mix-blend-mode: screen;
+}
+@keyframes npl-ember {
+  0% { transform: translateY(0) scale(1); opacity: 0; }
+  15% { opacity: 1; }
+  100% { transform: translateY(-140px) translateX(var(--drift, 10px)) scale(0.3); opacity: 0; }
+}
+.npl-ember {
+  position: absolute;
+  bottom: 8%;
+  width: 4px;
+  height: 4px;
+  border-radius: 9999px;
+  background: #fde047;
+  box-shadow: 0 0 6px 2px rgba(251, 146, 60, 0.9);
+  animation: npl-ember 2.4s ease-out infinite;
+}
+.npl-gauge-needle {
+  transition: transform 1.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .npl-flame,
+  .npl-ember,
+  .npl-gauge-needle,
   .npl-badge-pop,
   .npl-serve-pop,
   .npl-name-glow,
@@ -489,5 +530,14 @@ html.npl-live-ios-chrome-collapse body {
   .npl-live-match-end-score,
   .npl-live-match-end-winner {
     animation: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .npl-gauge-needle {
+    transition: none !important;
+  }
+  .npl-ember {
+    display: none;
   }
 }
