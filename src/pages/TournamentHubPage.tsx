@@ -90,7 +90,10 @@ export default function TournamentHubPage({ sport, extraTabs = [] }: { sport: Sp
   const card = sportCardBySport(sport);
   const slug = sportSlug(sport);
   const { loaded, tournament, ctx, live } = usePublishedTournament(sport);
-  const registration = useRegistrations().shown[sport];
+  const registrations = useRegistrations();
+  const registration = registrations.shown[sport];
+  // The Players page lists sign-ups even once registration is hidden from the hub.
+  const signups = registration ?? registrations.all[sport];
   const regStats = useRegisteredCount(sport);
   const onCourt = isMatchOnCourt(live);
   const predictions = usePredictions(sport);
@@ -137,18 +140,32 @@ export default function TournamentHubPage({ sport, extraTabs = [] }: { sport: Sp
     {
       key: 'players',
       title: `${year} Players & Categories`,
-      detail: published
-        ? `${tournament!.categories.length} events · ${entries} players & pairs`
-        : regStats
-          ? `${regStats.count} players registered`
-          : "Who's playing",
+      detail: [
+        regStats?.count ? `${regStats.count} registered` : '',
+        published ? `${tournament!.categories.length} events · ${entries} players & pairs` : ''
+      ]
+        .filter(Boolean)
+        .join(' · ') || "Who's playing",
       icon: Users,
       tone: 'emerald',
       render: () => (
-        <div className="space-y-6">
-          {ctx ? <TournamentPlayersView ctx={ctx} /> : null}
-          {!ctx && registration ? <RegisteredPlayers config={registration} stats={regStats} /> : null}
-          {!ctx && !registration ? <ComingSoon loaded={loaded} /> : null}
+        <div className="space-y-8">
+          {signups ? (
+            <section className="space-y-3">
+              <SubHeading
+                title="Registered players"
+                note={regStats ? `${regStats.count} registered${regStats.groups.length ? ` · ${regStats.groups.map((g) => `${g.count} ${g.group}`).join(' · ')}` : ''}` : ''}
+              />
+              <RegisteredPlayers config={signups} stats={regStats} />
+            </section>
+          ) : null}
+          {ctx ? (
+            <section className="space-y-3">
+              <SubHeading title="Tournament categories" note={`${tournament!.categories.length} events · ${entries} players & pairs`} />
+              <TournamentPlayersView ctx={ctx} />
+            </section>
+          ) : null}
+          {!ctx && !signups ? <ComingSoon loaded={loaded} /> : null}
         </div>
       )
     },
@@ -297,6 +314,15 @@ export default function TournamentHubPage({ sport, extraTabs = [] }: { sport: Sp
       <Reveal delayMs={120} className="relative z-10">
         <PhotoStrip images={card.galleryImages} slug={slug} />
       </Reveal>
+    </div>
+  );
+}
+
+function SubHeading({ title, note }: { title: string; note?: string }) {
+  return (
+    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b-2 border-ink pb-2">
+      <h2 className="portal-display text-3xl text-ink tracking-wide leading-none">{title}</h2>
+      {note ? <p className="text-sm font-semibold text-slate-500">{note}</p> : null}
     </div>
   );
 }
