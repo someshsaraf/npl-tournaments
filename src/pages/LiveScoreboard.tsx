@@ -38,7 +38,8 @@ import {
   formatTennisPointLabel,
   isTennisDeuce,
   isTennisGoldenPointActive,
-  isTennisTiebreak
+  isTennisTiebreak,
+  tennisMatchPoint
 } from '../utils/tennisScoring';
 import {
   formatTennisGameLogLine,
@@ -52,6 +53,19 @@ import { TennisScoreDisplay } from '../components/TennisScoreDisplay';
  * Large type for viewing from a distance; read-only the data store sync.
  * Concurrency: single onValue subscription; no shared mutable globals.
  */
+/**
+ * Player/pair names sit above the score in their own row (never over the
+ * digits). Long names step down in size and may wrap to two lines rather
+ * than being cut off.
+ */
+function nameFontSize(name: string): string {
+  const n = (name || '').length;
+  const base = n <= 12 ? 'clamp(1.75rem, 5.5vw, 4.25rem)' : n <= 20 ? 'clamp(1.5rem, 4.2vw, 3.5rem)' : 'clamp(1.3rem, 3.3vw, 2.75rem)';
+  // Each side is half the screen wide: keep the longest word on one line.
+  const longest = Math.max(4, ...(name || '').split(/\s+/).map((w) => w.length));
+  return `min(${base}, ${(34 / (longest * 0.62)).toFixed(2)}vw)`;
+}
+
 export const LiveScoreboard: React.FC = () => {
   const sport = useRouteSport();
   const [match, setMatch] = useState<MatchState>(INITIAL_MATCH);
@@ -72,14 +86,14 @@ export const LiveScoreboard: React.FC = () => {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const cssImmersiveRef = useRef(false);
   const { audioEnabled, speechSupported, enableAudio, disableAudio } = useMatchAnnouncer(match);
-  const { showAd, currentAd, maybeStartAdAfterCelebration, dismissAd } =
+  const { showAd, currentAd, dismissAd } =
     useBetweenMatchAd(match);
 
-  /** /score: start between-match ad only after victory jingle ends (or skips). Never for finals. */
-  const handleJingleEnded = useCallback(() => {
-    if (isFinalStage(match.stage)) return;
-    maybeStartAdAfterCelebration();
-  }, [maybeStartAdAfterCelebration, match.stage]);
+  /**
+   * /score keeps the winner's fireworks up until the next match starts, so no
+   * between-match ad takes over after the victory jingle.
+   */
+  const handleJingleEnded = useCallback(() => {}, []);
 
   const isFinalMatch = isFinalStage(match.stage);
 
@@ -104,15 +118,7 @@ export const LiveScoreboard: React.FC = () => {
     return () => unsubscribe();
   }, [sport]);
 
-  // Audience kiosk: auto-dismiss celebration — finals hold until next match starts.
-  useEffect(() => {
-    if (!celebration || !hasSeriesWinner(match) || showAd) return;
-    if (isFinalStage(match.stage)) return;
-    const timer = window.setTimeout(() => {
-      setCelebration(null);
-    }, 10_000);
-    return () => window.clearTimeout(timer);
-  }, [celebration, match, showAd]);
+  // The celebration stays until the next match starts (the effects below clear it then).
 
   useEffect(() => {
     const sync = () => {
@@ -382,6 +388,22 @@ export const LiveScoreboard: React.FC = () => {
             <span className="text-sm sm:text-base md:text-lg font-black uppercase tracking-[0.2em] text-emerald-300">
               Match win
             </span>
+          ) : isTennis && !showWinnerTakeover && tennisMatchPoint(match) ? (
+            <span className="flex flex-col items-center gap-0.5">
+              <span
+                className="font-black uppercase tracking-[0.18em] text-white bg-rose-600 border-2 border-rose-300 px-5 py-1.5 rounded-full animate-pulse shadow-lg shadow-rose-500/50"
+                style={{ fontSize: 'clamp(0.9rem, 2.2vw, 1.6rem)' }}
+              >
+                Match point
+              </span>
+              <span className="text-xs sm:text-sm font-bold text-rose-200 truncate max-w-[40vw]">
+                {tennisMatchPoint(match) === 'both'
+                  ? isTennisGoldenPointActive(match)
+                    ? 'Golden point decides it'
+                    : 'Next point wins'
+                  : (tennisMatchPoint(match) === 1 ? match.player1 || match.teamA : match.player2 || match.teamB) ?? ''}
+              </span>
+            </span>
           ) : isTennis && !showWinnerTakeover && isTennisTiebreak(match) ? (
             <span className="text-sm sm:text-base font-black text-sky-300 bg-sky-500/20 border border-sky-400/50 px-4 py-1.5 rounded-full animate-pulse">
               TIEBREAK
@@ -626,7 +648,7 @@ export const LiveScoreboard: React.FC = () => {
             borderRight: '1px solid rgba(51,65,85,0.6)'
           }}
         >
-          <div className="absolute inset-x-0 top-0 z-10 px-3 sm:px-5 pt-2 sm:pt-3 text-center pointer-events-none">
+          <div className="relative shrink-0 z-10 px-3 sm:px-5 pt-2 sm:pt-3 text-center pointer-events-none">
             {showServing && activeServer === 1 && (
               <div className="mb-2 flex justify-center">
                 <ServingBadge size="lg" />
@@ -646,17 +668,17 @@ export const LiveScoreboard: React.FC = () => {
               </p>
             )}
             <p
-              className="font-black text-white leading-tight truncate px-2 sm:px-4 drop-shadow-[0_2px_10px_rgba(0,0,0,0.95)]"
-              style={{ fontSize: 'clamp(1.5rem, 5vw, 3.75rem)' }}
+              className="font-black text-white leading-[1.05] line-clamp-2 break-words px-3 sm:px-4 drop-shadow-[0_2px_10px_rgba(0,0,0,0.95)]"
+              style={{ fontSize: nameFontSize(name1) }}
             >
               {name1}
             </p>
           </div>
 
-          <div className="flex-1 min-h-0 flex items-center justify-center overflow-hidden pt-10 sm:pt-12">
+          <div className="flex-1 min-h-0 flex items-center justify-center overflow-hidden">
             <span
               className="font-black font-mono tabular-nums leading-none select-none text-indigo-300"
-              style={{ fontSize: isTennis ? 'clamp(6rem, min(38vw, 66dvh), 34rem)' : 'clamp(9rem, min(49.5vw, 88dvh), 48rem)' }}
+              style={{ fontSize: isTennis ? 'clamp(5rem, min(34vw, 54dvh), 30rem)' : 'clamp(8rem, min(45vw, 68dvh), 44rem)' }}
             >
               {isTennis ? tennisDisplay1 : score1}
             </span>
@@ -672,7 +694,7 @@ export const LiveScoreboard: React.FC = () => {
                 : 'rgba(2,6,23,1)'
           }}
         >
-          <div className="absolute inset-x-0 top-0 z-10 px-3 sm:px-5 pt-2 sm:pt-3 text-center pointer-events-none">
+          <div className="relative shrink-0 z-10 px-3 sm:px-5 pt-2 sm:pt-3 text-center pointer-events-none">
             {showServing && activeServer === 2 && (
               <div className="mb-2 flex justify-center">
                 <ServingBadge size="lg" />
@@ -692,17 +714,17 @@ export const LiveScoreboard: React.FC = () => {
               </p>
             )}
             <p
-              className="font-black text-white leading-tight truncate px-2 sm:px-4 drop-shadow-[0_2px_10px_rgba(0,0,0,0.95)]"
-              style={{ fontSize: 'clamp(1.5rem, 5vw, 3.75rem)' }}
+              className="font-black text-white leading-[1.05] line-clamp-2 break-words px-3 sm:px-4 drop-shadow-[0_2px_10px_rgba(0,0,0,0.95)]"
+              style={{ fontSize: nameFontSize(name2) }}
             >
               {name2}
             </p>
           </div>
 
-          <div className="flex-1 min-h-0 flex items-center justify-center overflow-hidden pt-10 sm:pt-12">
+          <div className="flex-1 min-h-0 flex items-center justify-center overflow-hidden">
             <span
               className="font-black font-mono tabular-nums leading-none select-none text-rose-300"
-              style={{ fontSize: isTennis ? 'clamp(6rem, min(38vw, 66dvh), 34rem)' : 'clamp(9rem, min(49.5vw, 88dvh), 48rem)' }}
+              style={{ fontSize: isTennis ? 'clamp(5rem, min(34vw, 54dvh), 30rem)' : 'clamp(8rem, min(45vw, 68dvh), 44rem)' }}
             >
               {isTennis ? tennisDisplay2 : score2}
             </span>

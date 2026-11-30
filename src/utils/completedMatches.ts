@@ -22,6 +22,26 @@ export function formatMatchDate(date: Date): string {
 }
 
 /** Formats a Date as `HH:mm` (24h local). */
+const validIso = (v: unknown): v is string => typeof v === 'string' && Number.isFinite(Date.parse(v));
+
+/** "Scheduled Thu 11 Dec 17:00 · played Fri 5 Dec 18:10" pieces for a result (either may be blank). */
+export function resultWhen(m: Pick<CompletedMatch, 'scheduledDate' | 'scheduledTime' | 'startedAt' | 'completedAt'>): {
+  scheduled: string;
+  played: string;
+  moved: boolean;
+} {
+  const nice = (d: Date) =>
+    `${d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })} ${formatMatchTime(d)}`;
+  const sched = /^\d{4}-\d{2}-\d{2}$/.test(m.scheduledDate || '')
+    ? `${new Date(`${m.scheduledDate}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}${m.scheduledTime ? ` ${m.scheduledTime}` : ''}`
+    : '';
+  const startIso = validIso(m.startedAt) ? m.startedAt : validIso(m.completedAt) ? m.completedAt : '';
+  const start = startIso ? new Date(startIso) : null;
+  const played = start ? nice(start) : '';
+  const playedDay = start ? `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, '0')}-${String(start.getDate()).padStart(2, '0')}` : '';
+  return { scheduled: sched, played, moved: !!sched && !!playedDay && playedDay !== m.scheduledDate };
+}
+
 export function formatMatchTime(date: Date): string {
   if (!(date instanceof Date) || Number.isNaN(date.getTime())) {
     throw new Error('formatMatchTime requires a valid Date');
@@ -116,8 +136,9 @@ export function buildCompletedMatch(
     category: match.category || fixture?.category || '',
     stage: match.stage || fixture?.stage || '',
     details: fixture?.details || `${match.player1 || match.teamA} vs ${match.player2 || match.teamB}`,
-    scheduledDate: fixture?.date || '',
-    scheduledTime: fixture?.time || '',
+    scheduledDate: match.scheduledDate || fixture?.date || '',
+    scheduledTime: match.scheduledTime || fixture?.time || '',
+    ...(validIso(match.startedAt) ? { startedAt: match.startedAt } : {}),
     teamA: match.teamA || fixture?.teamA || '',
     teamB: match.teamB || fixture?.teamB || '',
     player1: match.player1 || '',
@@ -175,8 +196,9 @@ function buildCompletedTennisMatch(
     category: match.category || fixture?.category || '',
     stage: match.stage || fixture?.stage || '',
     details: fixture?.details || `${match.player1 || match.teamA} vs ${match.player2 || match.teamB}`,
-    scheduledDate: fixture?.date || '',
-    scheduledTime: fixture?.time || '',
+    scheduledDate: match.scheduledDate || fixture?.date || '',
+    scheduledTime: match.scheduledTime || fixture?.time || '',
+    ...(validIso(match.startedAt) ? { startedAt: match.startedAt } : {}),
     teamA: match.teamA || fixture?.teamA || '',
     teamB: match.teamB || fixture?.teamB || '',
     player1: match.player1 || '',

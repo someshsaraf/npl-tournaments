@@ -9,6 +9,7 @@ import {
   completedMatchToEditInput,
   completedMatchesFromFirebase,
   datetimeLocalToIso,
+  formatMatchTime,
   isoToDatetimeLocalValue,
   sortCompletedMatches,
   toFirebaseWritable,
@@ -282,6 +283,7 @@ export default function AdminResultsPage() {
                   <tr key={row.fixtureId} className="border-t border-slate-800/80 hover:bg-slate-800/40">
                     <td className="px-3 py-2.5 text-slate-200 whitespace-nowrap font-mono text-xs">
                       {row.completedDate} {row.completedTime}
+                      {row.startedAt ? <span className="block text-slate-500">started {formatMatchTime(new Date(row.startedAt))}</span> : null}
                     </td>
                     <td className="px-3 py-2.5 text-slate-400 whitespace-nowrap font-mono text-xs">
                       {row.scheduledDate} {row.scheduledTime}

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import type { MatchState } from '../data/tournamentData';
 import { formatTennisGamesLabel, formatTennisStageLabel } from '../utils/tennisMatchState';
-import { isTennisDeuce, isTennisGoldenPointActive, isTennisTiebreak } from '../utils/tennisScoring';
+import { isTennisDeuce, isTennisGoldenPointActive, isTennisTiebreak, tennisMatchPoint } from '../utils/tennisScoring';
 
 type TennisScoreDisplayProps = {
   match: MatchState;
@@ -31,6 +31,9 @@ export function TennisScoreDisplay({
   const golden = isTennisGoldenPointActive(match);
   const deuce = isTennisDeuce(match) && !golden;
   const matchOver = match.matchWinner === 1 || match.matchWinner === 2;
+  const mp = tennisMatchPoint(match);
+  const mpLabel =
+    mp === 'both' ? 'MATCH POINT · DECIDER' : mp ? `MATCH POINT · ${(mp === 1 ? match.player1 || match.teamA : match.player2 || match.teamB) || ''}` : '';
 
   const text =
     size === 'lg'
@@ -52,6 +55,11 @@ export function TennisScoreDisplay({
         {statusLine}
       </span>
 
+      {mp ? (
+        <span className="shrink-0 text-xs font-black text-white bg-rose-600 border border-rose-300 px-2.5 py-0.5 rounded-full animate-pulse shadow shadow-rose-500/40">
+          {mpLabel}
+        </span>
+      ) : null}
       {tiebreak && (
         <span className="shrink-0 text-xs font-black text-sky-300 bg-sky-500/20 border border-sky-400/50 px-2.5 py-0.5 rounded-full animate-pulse">
           TIEBREAK

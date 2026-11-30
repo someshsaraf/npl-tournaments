@@ -15,6 +15,7 @@ import {
   completedMatchStorageKey,
   formatMatchDate,
   formatMatchTime,
+  resultWhen,
   sortCompletedMatches,
   toFirebaseWritable
 } from '../../utils/completedMatches';
@@ -145,10 +146,20 @@ function ResultRow({
   return (
     <li className="py-2.5 space-y-2">
       <div className="flex flex-wrap items-center gap-3">
-        <div className="w-28 shrink-0 text-[11px] font-mono text-slate-400">
-          {row.completedDate}
-          <br />
-          {row.completedTime}
+        <div className="w-32 shrink-0 text-[11px] font-mono text-slate-400">
+          {(() => {
+            const w = resultWhen(row);
+            return (
+              <>
+                <span className="block text-slate-300">Played {w.played || `${row.completedDate} ${row.completedTime}`}</span>
+                {w.scheduled ? (
+                  <span className={`block ${w.moved ? 'text-amber-300' : 'text-slate-500'}`}>
+                    {w.moved ? 'Was down for' : 'Scheduled'} {w.scheduled}
+                  </span>
+                ) : null}
+              </>
+            );
+          })()}
         </div>
         <div className="min-w-0 flex-1">
           <p className="text-[10px] font-bold uppercase tracking-wider text-lime-300/80 truncate">{where}</p>

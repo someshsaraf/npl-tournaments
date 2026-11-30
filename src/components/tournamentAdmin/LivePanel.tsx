@@ -76,9 +76,15 @@ export function LivePanel({
   const onCourt = isMatchOnCourt(live);
   const deskPath = `/admin/score?sport=${sport}`;
 
-  const startMatch = (next: MatchState) => {
+  /** `when` = the schedule slot, for a scheduled match; the actual start time is recorded either way. */
+  const startMatch = (next: MatchState, when?: { date: string; time: string }) => {
     setError(null);
-    set(ref(db, liveMatchPath(sport)), next)
+    set(ref(db, liveMatchPath(sport)), {
+      ...next,
+      scheduledDate: when?.date ?? '',
+      scheduledTime: when?.time ?? '',
+      startedAt: new Date().toISOString()
+    })
       .then(() => navigate(deskPath))
       .catch((err: unknown) => {
         console.error('Failed to start match:', err);
@@ -108,7 +114,8 @@ export function LivePanel({
             stage,
             rules: rulesForCategory(published, cat, f.stage),
             matchId: f.id
-          })
+          }),
+          { date: f.date, time: f.time }
         );
       } else {
         const rules = published.badmintonRules[f.stage];
@@ -121,7 +128,8 @@ export function LivePanel({
             category: categoryLabel(cat),
             stage,
             matchId: f.id
-          })
+          }),
+          { date: f.date, time: f.time }
         );
       }
     } catch (err) {
@@ -184,7 +192,7 @@ export function LivePanel({
 
       <Panel
         title="Start a scheduled match"
-        subtitle="From the published schedule. Starting loads the stage's scoring rules and links the result back to the schedule."
+        subtitle="Any match from the published schedule, whatever day it's down for — players' availability decides. Starting loads the stage's scoring rules, shows the players on the scorer and court scoreboard, and the result keeps both the scheduled time and when it was actually played."
       >
         {!published || !ctx ? (
           <Notice tone="warn">Publish the schedule first — matches start from the published copy.</Notice>
@@ -192,7 +200,7 @@ export function LivePanel({
           <p className="text-sm text-slate-500">Every scheduled match has a result.</p>
         ) : (
           <ul className="divide-y divide-slate-800">
-            {queue.slice(0, 40).map((f) => {
+            {queue.map((f) => {
               const a = resolveSide(ctx, f.sideA);
               const b = resolveSide(ctx, f.sideB);
               const cat = published.categories.find((c) => c.id === f.categoryId);

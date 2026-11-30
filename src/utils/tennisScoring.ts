@@ -387,3 +387,24 @@ export function describeTennisRules(rules: TennisRules): string {
     !rules.goldenDeuce ? 'advantage play' : `golden point on ${ord(rules.goldenDeuce)} deuce`;
   return `${base} · ${golden}`;
 }
+
+/**
+ * Who is one point from winning the match right now: 1, 2, 'both' (a deciding
+ * point, e.g. golden point at 3-3 in a race to 4) or null. Worked out by
+ * playing the next point for each side, so it follows whatever rules the
+ * match uses (race, full set, tiebreak, golden point).
+ */
+export function tennisMatchPoint(match: MatchState | null | undefined): 1 | 2 | 'both' | null {
+  if (!match?.tennis || match.matchWinner === 1 || match.matchWinner === 2) return null;
+  const wins = (side: 1 | 2) => {
+    try {
+      const next = applyTennisScorePoint(match, side);
+      return next.matchWinner === side;
+    } catch {
+      return false;
+    }
+  };
+  const a = wins(1);
+  const b = wins(2);
+  return a && b ? 'both' : a ? 1 : b ? 2 : null;
+}

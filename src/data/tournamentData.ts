@@ -197,6 +197,8 @@ export interface CompletedMatch {
   details: string;
   scheduledDate: string;
   scheduledTime: string;
+  /** When it actually started (ISO), if started from the schedule. */
+  startedAt?: string;
   teamA: string;
   teamB: string;
   player1: string;
@@ -267,6 +269,11 @@ export interface MatchState {
   sport: Sport;
   /** Present only when sport === 'tennis'; badminton fields above are unused in that case. */
   tennis?: TennisMatchState;
+  /** When the match was on the schedule (YYYY-MM-DD / HH:MM), for a scheduled match. */
+  scheduledDate?: string;
+  scheduledTime?: string;
+  /** When an admin started it on court (ISO) — may be a different day from the schedule. */
+  startedAt?: string;
 }
 
 export const TEAMS: Team[] = [

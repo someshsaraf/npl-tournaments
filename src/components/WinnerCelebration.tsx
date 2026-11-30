@@ -99,6 +99,15 @@ export function WinnerCelebration({
     : showBo3Games
       ? 'clamp(3.5rem, min(20vw, 26dvh), 12rem)'
       : 'clamp(4rem, min(22vw, 32dvh), 14rem)';
+  // Long names (e.g. "Anand Veerasangaiah", or a pair) step down so the longest
+  // word fits the width and two lines still leave room for the score.
+  const longestWord = Math.max(4, ...String(winnerName || '').trim().split(/\s+/).map((w) => w.length));
+  const nameFit = `${((audience ? 88 : 86) / (longestWord * 0.62)).toFixed(2)}vw`;
+  const nameLines = String(winnerName || '').trim().length > 12 ? 2 : 1;
+  const nameHeight = nameLines === 2 ? (audience ? '15dvh' : '18dvh') : audience ? '24dvh' : '32dvh';
+  const fittedNameSize = `min(${nameSize}, ${nameFit}, ${nameHeight})`;
+  // A two-line name takes room from the score on a TV-shaped screen.
+  const fittedScoreSize = audience && nameLines === 2 ? 'clamp(4.5rem, min(24vw, 22dvh), 14rem)' : null;
   const opponentSize = audience
     ? 'clamp(1.35rem, min(4.2vw, 5.5dvh), 2.5rem)'
     : showBo3Games
@@ -167,7 +176,7 @@ export function WinnerCelebration({
           id="winner-celebration-title"
           className="shrink-0 w-full font-black text-white leading-[1.02] px-1"
           style={{
-            fontSize: nameSize,
+            fontSize: fittedNameSize,
             textShadow: finals
               ? '0 0 56px rgba(245,158,11,0.6), 0 6px 28px rgba(0,0,0,0.65)'
               : '0 0 48px rgba(52,211,153,0.55), 0 6px 28px rgba(0,0,0,0.65)',
@@ -271,7 +280,7 @@ export function WinnerCelebration({
           <p
             className="shrink-0 font-black font-mono tabular-nums text-amber-300 leading-none"
             style={{
-              fontSize: scoreSize,
+              fontSize: fittedScoreSize ?? scoreSize,
               textShadow: '0 0 40px rgba(251,191,36,0.5), 0 4px 20px rgba(0,0,0,0.5)',
               animation: 'winner-pop 0.7s 0.12s cubic-bezier(0.22, 1.2, 0.36, 1) both'
             }}
@@ -344,8 +353,8 @@ export function WinnerCelebration({
               New Match
             </button>
           )}
-          {/* Finals on /score: hold fireworks until next match — no dismiss. */}
-          {!(audience && finals) ? (
+          {/* Court scoreboard (/score): fireworks hold until the next match starts — no dismiss. */}
+          {!audience ? (
             <button
               type="button"
               onClick={onDismiss}
