@@ -1,0 +1,43 @@
+src/pages/TournamentHubPage.tsx
+  s_817f7292661c84::t_99ad3e848b792d 11,31,34,45,109,133-140,204-214,262,297,303,330-335,350
+  s_817f7292661c84::t_16dca82f91165f 35-36
+src/components/tournamentViews/MatchOfDayCard.tsx
+  s_817f7292661c84::t_aef9a69eba292d 1-137
+src/components/tournamentViews/TournamentViews.tsx
+  s_817f7292661c84::t_037b61d344986e 185,333
+  s_817f7292661c84::t_7963c771c1c6cf 19-20,22,25,199-240,251-258,264-268,270-282,290-291,293,296-301,314,320-322,324-329,332,334-339,344-346,354-364
+  s_817f7292661c84::t_7cca1366da8ab5 365
+src/components/tournamentViews/OrderOfPlay.tsx
+  s_817f7292661c84::t_037b61d344986e 393-394,450,455
+  s_817f7292661c84::t_39bcfe9d8f9bdd 363-365,380
+  s_817f7292661c84::t_e1e860c246aeb7 2,14-16,65,120-128,193-205,286-298,302-321,342-343,350,399,432-436
+src/components/tournamentAdmin/MatchOfDayPanel.tsx
+  s_817f7292661c84::t_c375289d61f444 1-87
+src/components/tournamentViews/players.ts
+  s_817f7292661c84::t_6da279a88f25f1 1-153
+src/data/matchOfDay.ts
+  s_817f7292661c84::t_631683013c4551 1-4,6-37,48
+  s_817f7292661c84::t_16dca82f91165f 5,38-47
+src/components/tournamentViews/PlayerCard.tsx
+  s_817f7292661c84::t_ac1b2e87ca6ab6 1-27,34-36,38-40,42-46,48-236
+  s_817f7292661c84::t_39bcfe9d8f9bdd 28-33,37,41,47
+src/utils/calendar.ts
+  s_817f7292661c84::t_a35abae5890095 1-27,29,41,43-92
+  s_817f7292661c84::t_9ba27ffe800980 28,30-40,42
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "3825cca5d2c2f648337cd93590f362b6124a0c60",
+  "prompts": {},
+  "sessions": {
+    "s_817f7292661c84": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "74f2b191-ef87-4df8-b61c-05c66d09126e",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Somesh Saraf <somesh.saraf@gmail.com>"
+    }
+  }
+}
