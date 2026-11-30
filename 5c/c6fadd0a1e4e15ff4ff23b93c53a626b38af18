@@ -1,0 +1,32 @@
+src/utils/tennisScoring.ts
+  s_817f7292661c84::t_918a54c8dd4401 369-379
+src/pages/AdminScorePage.tsx
+  s_817f7292661c84::t_1f3c79b5f44f1f 775,788,796,809
+src/components/TennisScoreDisplay.tsx
+  s_817f7292661c84::t_918a54c8dd4401 4,75
+src/pages/ScoreControl.tsx
+  s_817f7292661c84::t_a572532dba308e 64-66,68-69,687,734
+  s_817f7292661c84::t_2928ae157942cf 70-77,656-657,659-660,681,703-704,706-707,728,760,762,771-772,775,781,783,792-793,796
+  s_817f7292661c84::t_da6d18e526f69b 67
+  s_817f7292661c84::t_3339dfaff86b2e 658,663,705,710
+src/pages/LiveScoreboard.tsx
+  s_817f7292661c84::t_da6d18e526f69b 60
+  s_817f7292661c84::t_a572532dba308e 57-59,61-62,688,734
+  s_817f7292661c84::t_918a54c8dd4401 42,424
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "5cc6fadd0a1e4e15ff4ff23b93c53a626b38af18",
+  "prompts": {},
+  "sessions": {
+    "s_817f7292661c84": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "74f2b191-ef87-4df8-b61c-05c66d09126e",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Somesh Saraf <somesh.saraf@gmail.com>"
+    }
+  }
+}
