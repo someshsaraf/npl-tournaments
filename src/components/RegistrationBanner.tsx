@@ -93,9 +93,8 @@ export function RegisteredCount({ stats, open }: { stats: RegisteredStats | null
 }
 
 /**
- * Who's playing — always shown once registration closes: one tab per
- * category (Kids · Singles, …) with a table of its players, and a name
- * search within the tab. Rows slide in one after another on each switch.
+ * Who's playing — one tab per age group on the registration form (Kids,
+ * Adults) with a table of its players, and a name search within the tab. Rows slide in one after another on each switch.
  */
 export function RegisteredPlayers({ config, stats }: { config: RegistrationConfig; stats: RegisteredStats | null }) {
   const [query, setQuery] = useState('');
@@ -105,10 +104,17 @@ export function RegisteredPlayers({ config, stats }: { config: RegistrationConfi
   const headerRef = useRef<HTMLElement>(null);
   const ballRef = useRef<HTMLSpanElement>(null);
   const tabRefs = useRef(new Map<string, HTMLButtonElement>());
+  // One tab per age group (singles/doubles merged): a player shows once in their group.
   const tabs = useMemo(
     () =>
-      config.categories
-        .map((cat) => ({ cat, players: (stats?.players ?? []).filter((p) => p.categories.includes(cat.id)) }))
+      [...new Set(config.categories.map((c) => c.group))]
+        .map((group) => {
+          const ids = new Set(config.categories.filter((c) => c.group === group).map((c) => c.id));
+          return {
+            cat: { id: group, group },
+            players: (stats?.players ?? []).filter((p) => p.categories.some((id) => ids.has(id)))
+          };
+        })
         .filter((t) => t.players.length > 0),
     [config, stats]
   );
@@ -117,8 +123,7 @@ export function RegisteredPlayers({ config, stats }: { config: RegistrationConfi
   const active = tabs.find((t) => t.cat.id === tabId) ?? tabs[0];
   const q = query.trim().toLowerCase();
   const shown = active.players.filter((p) => !q || p.name.toLowerCase().includes(q));
-  const formatOf = (id: string) => config.categories.find((c) => c.id === id)?.format ?? '';
-  const tabLabel = (c: RegistrationConfig['categories'][number]) => `${shortGroup(c.group)} · ${c.format}`;
+  const tabLabel = (c: { group: string }) => c.group;
 
   /** Switch tab with a rally: a ball arcs from the old tab and bounces on the new one. */
   const pickTab = (id: string) => {
@@ -203,7 +208,7 @@ export function RegisteredPlayers({ config, stats }: { config: RegistrationConfi
         />
       </header>
 
-      <GroupStrip key={active.cat.id} group={active.cat.group} format={active.cat.format} count={active.players.length} />
+      <GroupStrip key={active.cat.id} group={active.cat.group} count={active.players.length} />
 
       <div className="px-4 py-2.5 sm:px-5">
         <label className="relative block">
@@ -224,13 +229,11 @@ export function RegisteredPlayers({ config, stats }: { config: RegistrationConfi
           <thead className="sticky top-0 z-10 bg-paper-soft/95 backdrop-blur">
             <tr className="text-[10px] font-black uppercase tracking-[0.14em] text-slate-500">
               <th scope="col" className="w-10 py-2 pl-4 text-left sm:pl-5">#</th>
-              <th scope="col" className="py-2 text-left">Player</th>
-              <th scope="col" className="py-2 pr-4 text-right sm:pr-5">Also playing</th>
+              <th scope="col" className="py-2 pr-4 text-left sm:pr-5">Player</th>
             </tr>
           </thead>
           <tbody key={`${active.cat.id}|${q}`}>
             {shown.map((p, i) => {
-              const also = p.categories.filter((id) => id !== active.cat.id).map(formatOf).filter(Boolean);
               return (
                 <tr
                   key={`${p.name}-${i}`}
@@ -248,7 +251,6 @@ export function RegisteredPlayers({ config, stats }: { config: RegistrationConfi
                         name={p.name}
                         kind={ageKind(active.cat.group)}
                         woman={p.gender === 'f'}
-                        pair={isDoubles(active.cat.format)}
                         delayMs={Math.min(i, 20) * 35 + 120}
                       />
                       <span
@@ -258,17 +260,6 @@ export function RegisteredPlayers({ config, stats }: { config: RegistrationConfi
                         {p.name}
                       </span>
                     </div>
-                  </td>
-                  <td className="py-2 pr-4 text-right sm:pr-5">
-                    {also.length ? (
-                      also.map((f) => (
-                        <span key={f} className="ml-1 inline-flex rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700 ring-1 ring-emerald-200">
-                          {f}
-                        </span>
-                      ))
-                    ) : (
-                      <span className="text-slate-300">—</span>
-                    )}
                   </td>
                 </tr>
               );
@@ -305,25 +296,18 @@ const STRIP: Record<AgeKind, { bg: string; ring: string; tagline: string }> = {
 };
 
 /** Coloured strip for the open tab: the age group's figure, name and tagline. */
-function GroupStrip({ group, format, count }: { group: string; format: string; count: number }) {
+function GroupStrip({ group, count }: { group: string; count: number }) {
   const kind = ageKind(group);
   const look = STRIP[kind];
   return (
     <div className={`npl-reveal flex items-center gap-4 px-4 py-3 sm:px-5 ${look.bg}`}>
       <span className={`grid size-16 shrink-0 place-items-center rounded-2xl ring-1 shadow-sm ${look.ring}`}>
-        {isDoubles(format) ? (
-          <span className="npl-figure-bob relative block h-12 w-14">
-            <PlayerFigure kind={kind} woman={kind === 'adults'} cap={false} shirt="#db2777" className="absolute -left-1 top-0 size-11" />
-            <PlayerFigure kind={kind} className="absolute -right-1 top-0.5 size-11" animated />
-          </span>
-        ) : (
-          <PlayerFigure kind={kind} className="npl-figure-bob size-12" animated />
-        )}
+        <PlayerFigure kind={kind} className="npl-figure-bob size-12" animated />
       </span>
       <div className="min-w-0">
         <p className="text-[10px] font-black uppercase tracking-[0.16em] text-slate-500">{look.tagline}</p>
         <p className="portal-display text-2xl leading-none tracking-wide text-ink">
-          {group} · {format}
+          {group}
         </p>
         <p className="text-xs font-semibold text-ink-soft">
           <CountUp value={count} /> {count === 1 ? 'player' : 'players'}
@@ -469,15 +453,6 @@ function CountUp({ value, ms = 900 }: { value: number; ms?: number }) {
     };
   }, [value, ms]);
   return <span ref={ref}>{shown}</span>;
-}
-
-function isDoubles(format: string): boolean {
-  return /doubles/i.test(format);
-}
-
-/** "Kids (under 21)" → "Kids". */
-function shortGroup(group: string): string {
-  return group.replace(/\s*\(.*\)\s*$/, '');
 }
 
 /**
