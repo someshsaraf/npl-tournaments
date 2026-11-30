@@ -21,7 +21,7 @@ import {
   type TournamentContext
 } from '../../utils/tournament';
 import { Btn, CommitInput, ConfirmBtn, FieldLabel, Notice, Panel, inputBaseCls, inputCls } from './ui';
-import { defaultSessionsText, parseSessions, parseUnavailable, sessionSchedule, type SessionScheduleOptions } from '../../utils/sessionSchedule';
+import { defaultSessionsText, parseSessions, parseUnavailable, sessionSchedule, type Session, type SessionScheduleOptions } from '../../utils/sessionSchedule';
 import { useRegistrations } from '../../hooks/useRegistrations';
 import { isRegistrationKey } from '../../data/registration';
 
@@ -39,6 +39,7 @@ interface PlanSettings {
   perSession: string;
   kidsWeekendEvenings: boolean;
   finalsLastDay: boolean;
+  finalsEvening: boolean;
 }
 
 function planOptions(p: PlanSettings): Omit<SessionScheduleOptions, 'fixed'> {
@@ -58,8 +59,24 @@ function planOptions(p: PlanSettings): Omit<SessionScheduleOptions, 'fixed'> {
     maxPerSession: num(p.perSession, 'Matches per session', 1),
     kidsWeekendEveningsOnly: p.kidsWeekendEvenings,
     finalsOnLastDay: p.finalsLastDay,
+    finalsInEvening: p.finalsEvening,
     unavailable: parseUnavailable(p.unavailable)
   };
+}
+
+/** "Per day: Sat 5 Dec 14 (morning 5, evening 9) · …" — shows at a glance where matches went. */
+function matchesPerDay(fixtures: TournamentFixture[], sessions: Session[]): string {
+  const days = [...new Set(sessions.map((s) => s.date))].sort();
+  const parts = days.map((d) => {
+    const ofDay = fixtures.filter((f) => f.date === d && f.time && !isByeFixture(f));
+    const am = ofDay.filter((f) => f.time < '12:00').length;
+    const hasAm = sessions.some((s) => s.date === d && s.start < 12 * 60);
+    const hasPm = sessions.some((s) => s.date === d && s.start >= 12 * 60);
+    const label = new Date(`${d}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+    const split = hasAm && hasPm ? ` (morning ${am}, evening ${ofDay.length - am})` : hasAm ? ' (morning only)' : ' (evening only)';
+    return `${label} ${ofDay.length}${split}`;
+  });
+  return `Per day: ${parts.join(' · ')}.`;
 }
 
 const STAGES: FixtureStage[] = ['pool', 'quarterfinal', 'semifinal', 'final'];
@@ -95,7 +112,8 @@ export function SchedulePanel({
     rest: str('rest', '30'),
     perSession: str('perSession', '2'),
     kidsWeekendEvenings: bool('kidsWeekendEvenings', true),
-    finalsLastDay: bool('finalsLastDay', true)
+    finalsLastDay: bool('finalsLastDay', true),
+    finalsEvening: bool('finalsEvening', true)
   };
   const updatePlan = (next: PlanSettings) => onChange({ ...t, timetable: { ...next } });
 
@@ -103,13 +121,14 @@ export function SchedulePanel({
   const lay = (base: Tournament, todo: TournamentFixture[], keep: TournamentFixture[]) => {
     const result = sessionSchedule(base, todo, { ...planOptions(plan), fixed: keep.filter((f) => f.date && f.time) });
     const real = todo.filter((f) => !isByeFixture(f)).length;
+    const perDay = matchesPerDay([...keep, ...result.fixtures], planOptions(plan).sessions);
     setPlanMsg(
       result.unplaced.length
         ? {
             tone: 'warn',
-            text: `Timed ${result.placed} of ${real} matches. ${result.unplaced.length} don't fit these sessions with the rest rules — they're left without a date/time (add a session, a court, or loosen the rules and plan again).`
+            text: `Timed ${result.placed} of ${real} matches. ${result.unplaced.length} don't fit these sessions with the rest rules — they're left without a date/time (add a session, a court, or loosen the rules and plan again). ${perDay}`
           }
-        : { tone: 'ok', text: `All ${real} matches have a date, time and court.` }
+        : { tone: 'ok', text: `All ${real} matches have a date, time and court. ${perDay}` }
     );
     return result.fixtures;
   };
@@ -308,6 +327,10 @@ function TimetablePanel({
           <label className="col-span-2 sm:col-span-3 inline-flex items-center gap-2 text-xs text-slate-300">
             <input type="checkbox" checked={plan.finalsLastDay} onChange={(e) => set({ finalsLastDay: e.target.checked })} className="accent-lime-400" />
             Finals on the last day
+          </label>
+          <label className="col-span-2 sm:col-span-3 inline-flex items-center gap-2 text-xs text-slate-300">
+            <input type="checkbox" checked={plan.finalsEvening} onChange={(e) => set({ finalsEvening: e.target.checked })} className="accent-lime-400" />
+            Finals in the evening (when residents can watch)
           </label>
         </div>
       </div>
