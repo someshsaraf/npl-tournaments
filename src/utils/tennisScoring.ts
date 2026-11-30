@@ -366,6 +366,17 @@ export function isTennisTiebreak(match: MatchState | null | undefined): boolean 
   return !!match?.tennis?.isTiebreak;
 }
 
+/**
+ * "DEUCE 2 of 3" while counting towards the golden point ("DEUCE" when the
+ * match plays advantage). The first 40-40 of a game is deuce 1.
+ */
+export function tennisDeuceLabel(match: MatchState | null | undefined): string {
+  const t = match?.tennis;
+  if (!t) return 'DEUCE';
+  const n = Math.max(1, t.deuceCount);
+  return t.rules.goldenDeuce ? `DEUCE ${n} of ${t.rules.goldenDeuce}` : 'DEUCE';
+}
+
 /** True right now if the *next* point is sudden death (the rules' golden deuce). */
 export function isTennisGoldenPointActive(match: MatchState | null | undefined): boolean {
   const t = match?.tennis;

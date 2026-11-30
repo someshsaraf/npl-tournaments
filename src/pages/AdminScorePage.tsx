@@ -772,7 +772,7 @@ export const AdminScorePage: React.FC = () => {
           className="rounded-xl bg-slate-800 text-white font-black border border-slate-700 active:scale-95"
           style={{ fontSize: 'clamp(1.05rem, 3vw, 1.65rem)', padding: '0.7rem 0' }}
         >
-          −1
+          {isTennis ? '−' : '−1'}
         </button>
         <button
           type="button"
@@ -785,7 +785,7 @@ export const AdminScorePage: React.FC = () => {
             padding: '0.7rem 0'
           }}
         >
-          +1
+          {isTennis ? '+' : '+1'}
         </button>
         <button
           type="button"
@@ -793,7 +793,7 @@ export const AdminScorePage: React.FC = () => {
           className="rounded-xl bg-slate-800 text-white font-black border border-slate-700 active:scale-95"
           style={{ fontSize: 'clamp(1.05rem, 3vw, 1.65rem)', padding: '0.7rem 0' }}
         >
-          −1
+          {isTennis ? '−' : '−1'}
         </button>
         <button
           type="button"
@@ -806,7 +806,7 @@ export const AdminScorePage: React.FC = () => {
             padding: '0.7rem 0'
           }}
         >
-          +1
+          {isTennis ? '+' : '+1'}
         </button>
       </footer>
 

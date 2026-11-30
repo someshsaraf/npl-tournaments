@@ -4,7 +4,6 @@ import { ref, set, onValue } from '../lib/realtime';
 import { db, liveMatchPath } from '../db';
 import { useRouteSport } from '../hooks/useRouteSport';
 import { CourtWaitingScreen } from '../components/CourtWaitingScreen';
-import { adminPathForSport } from '../data/sports';
 import {
   FIXTURES,
   INITIAL_MATCH,
@@ -62,6 +61,20 @@ import { VictoryJinglePlayer } from '../components/VictoryJinglePlayer';
  * Full-viewport scoreboard for court / audience.
  * Scores dominate the screen; controls sit in a compact footer strip.
  */
+/** Score text sized to its half of the screen: "40" stays huge, "Deuce" / "Ad" shrink to fit. */
+function fitScore(text: string, cap: string): string {
+  const len = Math.max(2, text.length);
+  return `min(${cap}, ${(42 / (len * 0.62)).toFixed(2)}vw)`;
+}
+
+/** Names centred above the score; long ones step down so the longest word fits half the screen. */
+function scorerNameSize(name: string): string {
+  const n = (name || '').length;
+  const base = n <= 12 ? 'clamp(1.5rem, 5vw, 3.75rem)' : n <= 20 ? 'clamp(1.35rem, 4vw, 3rem)' : 'clamp(1.2rem, 3.2vw, 2.5rem)';
+  const longest = Math.max(4, ...(name || '').split(/\s+/).map((w) => w.length));
+  return `min(${base}, ${(30 / (longest * 0.62)).toFixed(2)}vw)`;
+}
+
 export const ScoreControl: React.FC = () => {
   const routeSport = useRouteSport();
   const [match, setMatch] = useState<MatchState>(INITIAL_MATCH);
@@ -423,12 +436,6 @@ export const ScoreControl: React.FC = () => {
   const postMatchLinks = (
     <>
       <Link
-        to={adminPathForSport(routeSport)}
-        className="rounded-lg border border-amber-500/40 bg-amber-400/15 text-amber-200 text-[10px] sm:text-xs font-bold uppercase tracking-wide px-2.5 py-1.5 hover:bg-amber-400/25"
-      >
-        Admin
-      </Link>
-      <Link
         to="/sports"
         className="rounded-lg border border-slate-600 bg-slate-800 text-slate-200 text-[10px] sm:text-xs font-bold uppercase tracking-wide px-2.5 py-1.5 hover:bg-slate-700"
       >
@@ -457,12 +464,6 @@ export const ScoreControl: React.FC = () => {
           Next Game
         </button>
       )}
-      <Link
-        to={adminPathForSport(routeSport)}
-        className="text-[10px] sm:text-xs font-black px-2.5 py-1.5 rounded-lg bg-slate-800 text-amber-300 border border-amber-500/40 active:scale-95"
-      >
-        Admin
-      </Link>
       {!isTennis && speechSupported && (
         <button
           type="button"
@@ -652,10 +653,14 @@ export const ScoreControl: React.FC = () => {
             borderRight: '1px solid rgba(51,65,85,0.6)'
           }}
         >
-          <div className="shrink-0 px-3 pt-3 flex items-center justify-between gap-2">
-            <p className="text-base sm:text-2xl md:text-3xl font-black text-white truncate leading-none">
+          <div className="relative shrink-0 px-3 pt-3 flex flex-col items-center gap-2 text-center">
+            <p
+              className="w-full font-black text-white leading-[1.05] line-clamp-2 break-words px-1 sm:px-16"
+              style={{ fontSize: scorerNameSize(name1) }}
+            >
               {name1}
             </p>
+            <div className="order-first flex justify-center sm:order-none sm:absolute sm:right-2 sm:top-2">
             {currentServer === 1 ? (
               <span
                 className="shrink-0 p-1.5 rounded-xl bg-emerald-500/25 ring-2 ring-emerald-400/70"
@@ -673,12 +678,13 @@ export const ScoreControl: React.FC = () => {
                 SET SERVE
               </button>
             )}
+            </div>
           </div>
 
           <div className="flex-1 min-h-0 flex items-center justify-center">
             <span
               className="font-black font-mono tabular-nums leading-none select-none text-indigo-300"
-              style={{ fontSize: isTennis ? 'clamp(3rem, min(22vw, 32dvh), 12rem)' : 'clamp(4.5rem, min(28vw, 42dvh), 16rem)' }}
+              style={{ fontSize: isTennis ? fitScore(String(tennisDisplay1), 'clamp(5rem, min(34vw, 50dvh), 28rem)') : 'clamp(6rem, min(40vw, 56dvh), 32rem)' }}
             >
               {isTennis ? tennisDisplay1 : score1}
             </span>
@@ -694,10 +700,14 @@ export const ScoreControl: React.FC = () => {
               : 'rgba(2,6,23,1)'
           }}
         >
-          <div className="shrink-0 px-3 pt-3 flex items-center justify-between gap-2">
-            <p className="text-base sm:text-2xl md:text-3xl font-black text-white truncate leading-none">
+          <div className="relative shrink-0 px-3 pt-3 flex flex-col items-center gap-2 text-center">
+            <p
+              className="w-full font-black text-white leading-[1.05] line-clamp-2 break-words px-1 sm:px-16"
+              style={{ fontSize: scorerNameSize(name2) }}
+            >
               {name2}
             </p>
+            <div className="order-first flex justify-center sm:order-none sm:absolute sm:right-2 sm:top-2">
             {currentServer === 2 ? (
               <span
                 className="shrink-0 p-1.5 rounded-xl bg-emerald-500/25 ring-2 ring-emerald-400/70"
@@ -715,12 +725,13 @@ export const ScoreControl: React.FC = () => {
                 SET SERVE
               </button>
             )}
+            </div>
           </div>
 
           <div className="flex-1 min-h-0 flex items-center justify-center">
             <span
               className="font-black font-mono tabular-nums leading-none select-none text-rose-300"
-              style={{ fontSize: isTennis ? 'clamp(3rem, min(22vw, 32dvh), 12rem)' : 'clamp(4.5rem, min(28vw, 42dvh), 16rem)' }}
+              style={{ fontSize: isTennis ? fitScore(String(tennisDisplay2), 'clamp(5rem, min(34vw, 50dvh), 28rem)') : 'clamp(6rem, min(40vw, 56dvh), 32rem)' }}
             >
               {isTennis ? tennisDisplay2 : score2}
             </span>
@@ -746,9 +757,9 @@ export const ScoreControl: React.FC = () => {
           type="button"
           onClick={() => handleDecrement(1)}
           className="rounded-xl bg-slate-800 text-white font-black border border-slate-700 active:scale-95"
-          style={{ fontSize: 'clamp(1.25rem, 3.5vw, 2rem)', padding: '0.85rem 0' }}
+          style={{ fontSize: isTennis ? 'clamp(1.75rem, 5vw, 2.75rem)' : 'clamp(1.25rem, 3.5vw, 2rem)', padding: isTennis ? '0.6rem 0' : '0.85rem 0' }}
         >
-          −1
+          {isTennis ? '−' : '−1'}
         </button>
         <button
           type="button"
@@ -757,19 +768,19 @@ export const ScoreControl: React.FC = () => {
           className="rounded-xl text-white font-black active:scale-95 disabled:opacity-35"
           style={{
             backgroundColor: '#4f46e5',
-            fontSize: 'clamp(1.25rem, 3.5vw, 2rem)',
-            padding: '0.85rem 0'
+            fontSize: isTennis ? 'clamp(1.75rem, 5vw, 2.75rem)' : 'clamp(1.25rem, 3.5vw, 2rem)',
+            padding: isTennis ? '0.6rem 0' : '0.85rem 0'
           }}
         >
-          +1
+          {isTennis ? '+' : '+1'}
         </button>
         <button
           type="button"
           onClick={() => handleDecrement(2)}
           className="rounded-xl bg-slate-800 text-white font-black border border-slate-700 active:scale-95"
-          style={{ fontSize: 'clamp(1.25rem, 3.5vw, 2rem)', padding: '0.85rem 0' }}
+          style={{ fontSize: isTennis ? 'clamp(1.75rem, 5vw, 2.75rem)' : 'clamp(1.25rem, 3.5vw, 2rem)', padding: isTennis ? '0.6rem 0' : '0.85rem 0' }}
         >
-          −1
+          {isTennis ? '−' : '−1'}
         </button>
         <button
           type="button"
@@ -778,11 +789,11 @@ export const ScoreControl: React.FC = () => {
           className="rounded-xl text-white font-black active:scale-95 disabled:opacity-35"
           style={{
             backgroundColor: '#e11d48',
-            fontSize: 'clamp(1.25rem, 3.5vw, 2rem)',
-            padding: '0.85rem 0'
+            fontSize: isTennis ? 'clamp(1.75rem, 5vw, 2.75rem)' : 'clamp(1.25rem, 3.5vw, 2rem)',
+            padding: isTennis ? '0.6rem 0' : '0.85rem 0'
           }}
         >
-          +1
+          {isTennis ? '+' : '+1'}
         </button>
       </footer>
 

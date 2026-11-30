@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import type { MatchState } from '../data/tournamentData';
 import { formatTennisGamesLabel, formatTennisStageLabel } from '../utils/tennisMatchState';
-import { isTennisDeuce, isTennisGoldenPointActive, isTennisTiebreak, tennisMatchPoint } from '../utils/tennisScoring';
+import { isTennisDeuce, isTennisGoldenPointActive, isTennisTiebreak, tennisDeuceLabel, tennisMatchPoint } from '../utils/tennisScoring';
 
 type TennisScoreDisplayProps = {
   match: MatchState;
@@ -72,7 +72,7 @@ export function TennisScoreDisplay({
       )}
       {deuce && (
         <span className="shrink-0 text-xs font-black text-red-400 bg-red-500/20 border border-red-500/50 px-2.5 py-0.5 rounded-full animate-pulse">
-          DEUCE
+          {tennisDeuceLabel(match)}
         </span>
       )}
 

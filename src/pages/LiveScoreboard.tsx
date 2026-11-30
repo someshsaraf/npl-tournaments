@@ -39,6 +39,7 @@ import {
   isTennisDeuce,
   isTennisGoldenPointActive,
   isTennisTiebreak,
+  tennisDeuceLabel,
   tennisMatchPoint
 } from '../utils/tennisScoring';
 import {
@@ -53,6 +54,12 @@ import { TennisScoreDisplay } from '../components/TennisScoreDisplay';
  * Large type for viewing from a distance; read-only the data store sync.
  * Concurrency: single onValue subscription; no shared mutable globals.
  */
+/** Score text sized to its half of the screen: "40" stays huge, "Deuce" / "Ad" shrink to fit. */
+function fitScore(text: string, cap: string): string {
+  const len = Math.max(2, text.length);
+  return `min(${cap}, ${(42 / (len * 0.62)).toFixed(2)}vw)`;
+}
+
 /**
  * Player/pair names sit above the score in their own row (never over the
  * digits). Long names step down in size and may wrap to two lines rather
@@ -414,7 +421,7 @@ export const LiveScoreboard: React.FC = () => {
             </span>
           ) : isTennis && !showWinnerTakeover && isTennisDeuce(match) ? (
             <span className="text-sm sm:text-base font-black text-red-400 bg-red-500/20 border border-red-500/50 px-4 py-1.5 rounded-full animate-pulse">
-              DEUCE
+              {tennisDeuceLabel(match)}
             </span>
           ) : isTennis && !showWinnerTakeover ? (
             <span className="text-sm sm:text-base font-mono text-amber-300/90 font-bold">
@@ -678,7 +685,7 @@ export const LiveScoreboard: React.FC = () => {
           <div className="flex-1 min-h-0 flex items-center justify-center overflow-hidden">
             <span
               className="font-black font-mono tabular-nums leading-none select-none text-indigo-300"
-              style={{ fontSize: isTennis ? 'clamp(5rem, min(34vw, 54dvh), 30rem)' : 'clamp(8rem, min(45vw, 68dvh), 44rem)' }}
+              style={{ fontSize: isTennis ? fitScore(String(tennisDisplay1), 'clamp(5rem, min(34vw, 54dvh), 30rem)') : 'clamp(8rem, min(45vw, 68dvh), 44rem)' }}
             >
               {isTennis ? tennisDisplay1 : score1}
             </span>
@@ -724,7 +731,7 @@ export const LiveScoreboard: React.FC = () => {
           <div className="flex-1 min-h-0 flex items-center justify-center overflow-hidden">
             <span
               className="font-black font-mono tabular-nums leading-none select-none text-rose-300"
-              style={{ fontSize: isTennis ? 'clamp(5rem, min(34vw, 54dvh), 30rem)' : 'clamp(8rem, min(45vw, 68dvh), 44rem)' }}
+              style={{ fontSize: isTennis ? fitScore(String(tennisDisplay2), 'clamp(5rem, min(34vw, 54dvh), 30rem)') : 'clamp(8rem, min(45vw, 68dvh), 44rem)' }}
             >
               {isTennis ? tennisDisplay2 : score2}
             </span>
