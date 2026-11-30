@@ -28,7 +28,7 @@ import { isRegistrationKey } from '../../data/registration';
 /** Timetable settings shared by Generate and "Plan times". */
 interface PlanSettings {
   sessions: string;
-  /** "Somesh: 2026-12-04" per line. */
+  /** "Somesh: 2026-12-04", "Anand: 2026-12-05 morning", "Shyam: mornings" per line. */
   unavailable: string;
   courts: string;
   adult: string;
@@ -275,18 +275,19 @@ function TimetablePanel({
             placeholder={'2026-12-05 06:30-09:30\n2026-12-05 17:00-21:30'}
           />
           <span className="mt-3 block">
-            <FieldLabel>Players not available (one per line: name: dates)</FieldLabel>
+            <FieldLabel>Players not available (one per line: name: when)</FieldLabel>
           </span>
           <textarea
             value={plan.unavailable}
             onChange={(e) => set({ unavailable: e.target.value })}
-            rows={3}
+            rows={4}
             spellCheck={false}
             className={`${inputCls} font-mono text-xs`}
-            placeholder={'Somesh: 2026-12-04'}
+            placeholder={'Somesh: 2026-12-04\nAnand: 2026-12-05 morning\nShyam: mornings'}
           />
           <span className="text-[11px] text-slate-500">
-            First name or full name. Their matches (singles, doubles, combination) won't go on those dates.
+            First name or full name, then a date (whole day), a date + morning/evening, or just mornings / evenings
+            (every one). Separate several with commas. Their singles, doubles and combination matches avoid those times.
           </span>
         </label>
         <div className="grid gap-3 grid-cols-2 sm:grid-cols-3 content-start">

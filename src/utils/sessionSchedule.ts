@@ -15,7 +15,8 @@ import { isByeFixture, rulesForCategory } from './tournament';
  *    combination) gets at least `restMinutes` between matches, and at most
  *    `maxPerSession` matches in one session;
  *  - kids' matches go only in Saturday/Sunday evening sessions;
- *  - a player never plays on a date they're marked unavailable;
+ *  - a player never plays when marked unavailable (a whole day, a day's
+ *    morning/evening, or every morning/evening);
  *  - knockout rounds come after the pool stage (and each round after the
  *    previous one), with finals on the last day when `finalsOnLastDay`.
  * It tries many orders and keeps the one that fits the most matches, then
@@ -44,7 +45,7 @@ export interface SessionScheduleOptions {
   kidsWeekendEveningsOnly: boolean;
   finalsOnLastDay: boolean;
   /** Players who can't play on some dates (name = full name, or first name). */
-  unavailable?: Array<{ name: string; dates: string[] }>;
+  unavailable?: Unavailable[];
   /** Matches already on the timetable that stay where they are. */
   fixed?: TournamentFixture[];
   attempts?: number;
@@ -86,19 +87,66 @@ export function parseSessions(text: string): Session[] {
   return out.sort((a, b) => a.date.localeCompare(b.date) || a.start - b.start);
 }
 
+/** When a player can't play: a date and/or a part of the day (both optional, not both missing). */
+export interface Blocked {
+  date?: string;
+  part?: 'am' | 'pm';
+}
+export interface Unavailable {
+  name: string;
+  blocked: Blocked[];
+}
+
+const PART_WORDS: Record<string, 'am' | 'pm'> = {
+  am: 'am', morning: 'am', mornings: 'am', morn: 'am',
+  pm: 'pm', evening: 'pm', evenings: 'pm', eve: 'pm', night: 'pm', nights: 'pm'
+};
+
 /**
- * "Somesh: 2026-12-04, 2026-12-05" lines → availability. A line is a name, then
- * one or more dates (YYYY-MM-DD). Throws on a bad line.
+ * Availability lines → who can't play when. A line is a name, a colon, then
+ * comma-separated times, each a date (YYYY-MM-DD), a part of the day
+ * (morning / evening, am / pm) or both:
+ *   Somesh: 2026-12-04                 whole day
+ *   Anand: 2026-12-05 morning          that morning only
+ *   Shyam: mornings                    every morning session
+ *   Rajanish: 2026-12-05 evening, 2026-12-12 am
+ * Throws on a line it can't read.
  */
-export function parseUnavailable(text: string): Array<{ name: string; dates: string[] }> {
-  const out: Array<{ name: string; dates: string[] }> = [];
+export function parseUnavailable(text: string): Unavailable[] {
+  const out: Unavailable[] = [];
   text.split(/\r?\n/).forEach((raw, i) => {
     const line = raw.trim();
     if (!line) return;
-    const dates = line.match(/\d{4}-\d{2}-\d{2}/g) ?? [];
-    const name = line.replace(/\d{4}-\d{2}-\d{2}/g, '').replace(/[:,;]/g, ' ').trim().replace(/\s+/g, ' ');
-    if (!name || dates.length === 0) throw new Error(`Availability line ${i + 1} should look like "Somesh: 2026-12-04".`);
-    out.push({ name, dates });
+    const bad = () => new Error(`Availability line ${i + 1} should look like "Somesh: 2026-12-04" or "Anand: mornings".`);
+    const colon = line.indexOf(':');
+    let name: string;
+    let rest: string;
+    if (colon > 0) {
+      name = line.slice(0, colon);
+      rest = line.slice(colon + 1);
+    } else {
+      // No colon: the name runs up to the first date or morning/evening word.
+      const m = new RegExp(`\\s(?=\\d{4}-\\d{2}-\\d{2}|(?:${Object.keys(PART_WORDS).join('|')})\\b)`, 'i').exec(line);
+      if (!m) throw bad();
+      name = line.slice(0, m.index);
+      rest = line.slice(m.index);
+    }
+    name = name.trim().replace(/\s+/g, ' ');
+    const blocked: Blocked[] = [];
+    for (const part of rest.split(/[,;]|\band\b/i)) {
+      const words = part.trim().toLowerCase().split(/\s+/).filter(Boolean);
+      if (!words.length) continue;
+      const b: Blocked = {};
+      for (const w of words) {
+        if (/^\d{4}-\d{2}-\d{2}$/.test(w)) b.date = w;
+        else if (PART_WORDS[w]) b.part = PART_WORDS[w];
+        else if (w !== 'all' && w !== 'every' && w !== 'day') throw bad();
+      }
+      if (!b.date && !b.part) throw bad();
+      blocked.push(b);
+    }
+    if (!name || blocked.length === 0) throw bad();
+    out.push({ name, blocked });
   });
   return out;
 }
@@ -166,17 +214,14 @@ export function sessionSchedule(t: Tournament, fixtures: TournamentFixture[], o:
   };
 
   // Player (normalised) → dates they can't play. "Somesh" matches "Somesh Saraf".
-  const away = new Map<string, Set<string>>();
+  const away = new Map<string, Blocked[]>();
   const allPlayers = new Set([...entryPlayers.values()].flatMap((s) => [...s]));
   for (const u of o.unavailable ?? []) {
     const n = norm(u.name);
     const hits = [...allPlayers].filter((p) => p === n || (!n.includes(' ') && p.split(' ')[0] === n));
-    for (const p of hits.length ? hits : [n]) {
-      const set = away.get(p) ?? new Set<string>();
-      u.dates.forEach((d) => set.add(d));
-      away.set(p, set);
-    }
+    for (const p of hits.length ? hits : [n]) away.set(p, [...(away.get(p) ?? []), ...u.blocked]);
   }
+
 
   const todo = fixtures.filter((f) => !isByeFixture(f));
   const info = new Map(
@@ -191,7 +236,9 @@ export function sessionSchedule(t: Tournament, fixtures: TournamentFixture[], o:
   const prereq = new Map(todo.map((f) => [f.id, before(f).map((g) => g.id)]));
 
   const allowedIn = (f: TournamentFixture, s: Session) => {
-    if (info.get(f.id)!.players.some((p) => away.get(p)?.has(s.date))) return false;
+    const part = s.start < 12 * 60 ? 'am' : 'pm';
+    const blockedHere = (b: Blocked) => (!b.date || b.date === s.date) && (!b.part || b.part === part);
+    if (info.get(f.id)!.players.some((p) => away.get(p)?.some(blockedHere))) return false;
     if (o.kidsWeekendEveningsOnly && info.get(f.id)!.kids && !isWeekendEvening(s)) return false;
     if (o.finalsOnLastDay && f.stage === 'final' && s.date !== lastDate) return false;
     return true;
