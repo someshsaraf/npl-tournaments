@@ -5,10 +5,9 @@ import {
   fixtureStatus,
   resolveSide,
   resultFor,
-  winnerSideOf,
   type TournamentContext
 } from '../../utils/tournament';
-import { formatTennisPointLabel } from '../../utils/tennisScoring';
+import { fixtureScore } from './fixtureScore';
 
 /**
  * One fixture row: time/court, category + stage, both sides, and either the
@@ -33,31 +32,7 @@ export function FixtureCard({
   const result = resultFor(ctx, fixture.id);
   const category = ctx.tournament.categories.find((c) => c.id === fixture.categoryId);
 
-  let gamesA: string | number = '';
-  let gamesB: string | number = '';
-  let winner: 1 | 2 | null = null;
-  if (status === 'completed' && result) {
-    winner = winnerSideOf(result, a.label, b.label);
-    const aIsP1 = result.player1.trim().toLowerCase() !== b.label.trim().toLowerCase();
-    gamesA = aIsP1 ? result.score1 : result.score2;
-    gamesB = aIsP1 ? result.score2 : result.score1;
-  } else if (status === 'live' && live?.tennis) {
-    const t = live.tennis;
-    const aIsP1 = (live.player1 || '').trim().toLowerCase() !== b.label.trim().toLowerCase();
-    const [ga, gb, pa, pb] = aIsP1
-      ? [t.gamesWon1, t.gamesWon2, t.points1, t.points2]
-      : [t.gamesWon2, t.gamesWon1, t.points2, t.points1];
-    gamesA = `${ga} · ${formatTennisPointLabel(pa, pb, t.isTiebreak)}`;
-    gamesB = `${gb} · ${formatTennisPointLabel(pb, pa, t.isTiebreak)}`;
-  } else if (status === 'live' && live) {
-    // Badminton: points in the current game (plus games won in best-of-3).
-    const aIsP1 = (live.player1 || '').trim().toLowerCase() !== b.label.trim().toLowerCase();
-    const [pa, pb, ga, gb] = aIsP1
-      ? [live.score1, live.score2, live.gamesWon1, live.gamesWon2]
-      : [live.score2, live.score1, live.gamesWon2, live.gamesWon1];
-    gamesA = live.bestOf === 3 ? `${ga} · ${pa}` : pa;
-    gamesB = live.bestOf === 3 ? `${gb} · ${pb}` : pb;
-  }
+  const { gamesA, gamesB, winner } = fixtureScore(ctx, fixture, live, a.label, b.label, status, result);
 
   const sideRow = (label: string, resolved: boolean, isWinner: boolean, score: string | number) => (
     <div className="flex items-center gap-2 min-w-0">

@@ -7,12 +7,12 @@ import { HubTabs, SportHero } from '../components/SportHero';
 import { LiveView } from '../components/tournament/LiveView';
 import { RecordingsView } from '../components/tournament/RecordingsView';
 import { PredictionsView } from '../components/tournament/PredictionsView';
+import { OrderOfPlay } from '../components/tournamentViews/OrderOfPlay';
 import { shownBallot, usePredictions } from '../hooks/usePredictions';
 import {
   TournamentBracketView,
   TournamentPlayersView,
-  TournamentRulesView,
-  TournamentScheduleView
+  TournamentRulesView
 } from '../components/tournamentViews/TournamentViews';
 import { usePublishedTournament } from '../components/tournamentViews/useTournament';
 import type { ReactNode } from 'react';
@@ -149,7 +149,7 @@ export default function TournamentHubPage({ sport, extraTabs = [] }: { sport: Sp
         <div>
           {tab === 'schedule' ? (
             ctx ? (
-              <TournamentScheduleView ctx={ctx} live={live} />
+              <OrderOfPlay ctx={ctx} live={live} />
             ) : (
               <ComingSoon loaded={loaded} />
             )
