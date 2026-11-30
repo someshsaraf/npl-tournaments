@@ -1,0 +1,27 @@
+src/components/tournamentViews/fixtureScore.ts
+  s_817f7292661c84::t_14410efe5cea08 1-46
+src/components/tournamentViews/OrderOfPlay.tsx
+  s_817f7292661c84::t_14410efe5cea08 13,90-96
+  s_817f7292661c84::t_343035d1079459 1-12,14-89,97-321
+src/pages/TournamentHubPage.tsx
+  s_817f7292661c84::t_66fdd41b8deb04 10,15,152
+src/components/tournamentViews/FixtureCard.tsx
+  s_817f7292661c84::t_0e2143271e2ed8 35
+  s_817f7292661c84::t_14410efe5cea08 10
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "990ffd2869f62a04fa64707c579c2e3602aeae13",
+  "prompts": {},
+  "sessions": {
+    "s_817f7292661c84": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "74f2b191-ef87-4df8-b61c-05c66d09126e",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Somesh Saraf <somesh.saraf@gmail.com>"
+    }
+  }
+}
