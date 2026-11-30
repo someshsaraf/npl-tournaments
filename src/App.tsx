@@ -83,8 +83,10 @@ export default function App() {
             <Route element={<PublicLayout />}>
               <Route path="/sports" element={<HomePage />} />
               <Route path="/badminton" element={<BadmintonHubPage />} />
+              <Route path="/badminton/:section" element={<BadmintonHubPage />} />
               <Route path="/lawn-tennis" element={<TournamentHubPage sport="tennis" />} />
               <Route path="/lawn-tennis/register" element={<TournamentRegisterPage sport="tennis" />} />
+              <Route path="/lawn-tennis/:section" element={<TournamentHubPage sport="tennis" />} />
               <Route path="/table-tennis" element={<TableTennisPage />} />
               <Route path="/table-tennis/register" element={<TournamentRegisterPage sport="table-tennis" />} />
               <Route path="/photos" element={<MatchPhotosPage />} />

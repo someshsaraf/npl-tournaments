@@ -1,9 +1,24 @@
-import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { CalendarClock, Camera, Monitor, Sparkles } from 'lucide-react';
+import { useMemo, type ComponentType, type ReactNode } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import {
+  ArrowLeft,
+  CalendarClock,
+  CalendarDays,
+  Camera,
+  ChevronRight,
+  ClipboardPen,
+  GitBranch,
+  Monitor,
+  Radio,
+  ScrollText,
+  Sparkles,
+  Trophy,
+  Users,
+  Video
+} from 'lucide-react';
 import { Reveal } from '../components/Reveal';
 import { PastChampions } from '../components/PastChampions';
-import { HubTabs, SportHero } from '../components/SportHero';
+import { SportHero } from '../components/SportHero';
 import { LiveView } from '../components/tournament/LiveView';
 import { RecordingsView } from '../components/tournament/RecordingsView';
 import { PredictionsView } from '../components/tournament/PredictionsView';
@@ -15,47 +30,72 @@ import {
   TournamentRulesView
 } from '../components/tournamentViews/TournamentViews';
 import { usePublishedTournament } from '../components/tournamentViews/useTournament';
-import type { ReactNode } from 'react';
 import type { Sport } from '../data/tournamentData';
 import { sportCardBySport, sportSlug } from '../data/sports';
 import { useRegistrations } from '../hooks/useRegistrations';
-import { RegisterButton, RegistrationBanner } from '../components/RegistrationBanner';
+import { RegisteredPlayers, RegistrationBanner } from '../components/RegistrationBanner';
+import { useRegisteredCount } from '../hooks/useRegisteredCount';
+import { usePastWinners } from '../hooks/usePastWinners';
 import { isMatchOnCourt } from '../hooks/useSportLiveMatch';
-import { formatFixtureDate } from '../utils/tournament';
+import { compareFixtureTime, formatFixtureDate, isByeFixture } from '../utils/tournament';
 import { registrationOpen } from '../data/registration';
 
-type TabKey = 'schedule' | 'live' | 'players' | 'knockouts' | 'predict' | 'recordings' | 'rules' | string;
-
-/** Extra sport-specific tabs (e.g. Badminton's Results and Stats). */
+/** Extra sport-specific sections (e.g. Badminton's Results and Stats). */
 export interface ExtraTab {
   key: string;
   label: string;
   render: () => ReactNode;
 }
 
+type Section = {
+  key: string;
+  title: string;
+  /** One line of live detail on the tile ("21 players · 6 events"). */
+  detail: string;
+  icon: ComponentType<{ className?: string }>;
+  /** Tile accent. */
+  tone: 'emerald' | 'amber' | 'rose' | 'sky' | 'violet' | 'slate' | 'lime';
+  badge?: string;
+  /** Link elsewhere instead of a sub-page (Photos, Register). */
+  href?: string;
+  render?: () => ReactNode;
+};
+
+const TONE: Record<Section['tone'], { ring: string; icon: string; glow: string }> = {
+  emerald: { ring: 'hover:border-emerald-400', icon: 'bg-emerald-600 text-white', glow: 'from-emerald-50' },
+  amber: { ring: 'hover:border-amber-400', icon: 'bg-amber-500 text-slate-950', glow: 'from-amber-50' },
+  rose: { ring: 'hover:border-rose-400', icon: 'bg-rose-500 text-white', glow: 'from-rose-50' },
+  sky: { ring: 'hover:border-sky-400', icon: 'bg-sky-600 text-white', glow: 'from-sky-50' },
+  violet: { ring: 'hover:border-violet-400', icon: 'bg-violet-600 text-white', glow: 'from-violet-50' },
+  slate: { ring: 'hover:border-slate-400', icon: 'bg-slate-800 text-white', glow: 'from-slate-50' },
+  lime: { ring: 'hover:border-lime-500', icon: 'bg-lime-400 text-slate-950', glow: 'from-lime-50' }
+};
+
+const clock12 = (hhmm: string) => {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(hhmm);
+  if (!m) return hhmm;
+  const h = Number(m[1]);
+  return `${((h + 11) % 12) + 1}:${m[2]} ${h < 12 ? 'AM' : 'PM'}`;
+};
+
 /**
- * A sport's hub (/lawn-tennis, and /badminton once its tournament is
- * published): the published schedule (upcoming, live and completed), pool
- * tables, knockout bracket, live stream with score, recordings and rules.
- * Nothing tournament-specific shows until an admin publishes.
+ * A sport's hub. /lawn-tennis is a landing page — the photo header and one
+ * tile per section (players & categories, predictions, schedule, live, hall
+ * of champions…), each with a line of live detail. A tile opens its own page
+ * (/lawn-tennis/schedule …) with a link back. Tournament sections appear once
+ * an admin publishes; predictions run on their own.
  */
 export default function TournamentHubPage({ sport, extraTabs = [] }: { sport: Sport; extraTabs?: ExtraTab[] }) {
+  const { section: sectionKey } = useParams();
   const card = sportCardBySport(sport);
   const slug = sportSlug(sport);
   const { loaded, tournament, ctx, live } = usePublishedTournament(sport);
   const registration = useRegistrations().shown[sport];
+  const regStats = useRegisteredCount(sport);
   const onCourt = isMatchOnCourt(live);
-  const [tab, setTab] = useState<TabKey>('schedule');
   const predictions = usePredictions(sport);
-  // Voting runs off its own ballot, so it can open before the schedule is published.
-  const votingOpen = useMemo(
-    () => predictions.ballot.some((c) => predictions.open.has(c.id)),
-    [predictions.ballot, predictions.open]
-  );
-  // While registration is closed the banner above hosts voting (in place of "Who's playing"),
-  // so the Predict tab and the "Vote now" button would only repeat it.
-  const votingInBanner = !!registration && !registrationOpen(registration) && shownBallot(predictions).length > 0;
-  const hasBallot = predictions.ballot.length > 0 && !votingInBanner;
+  const champions = usePastWinners(sport).winners.filter((w) => w.winner);
+  const published = !!tournament && !!ctx;
 
   const dateRange = useMemo(() => {
     const dates = (tournament?.fixtures ?? []).map((f) => f.date).filter(Boolean).sort();
@@ -64,28 +104,159 @@ export default function TournamentHubPage({ sport, extraTabs = [] }: { sport: Sp
     const last = formatFixtureDate(dates[dates.length - 1]);
     return first === last ? first : `${first} – ${last}`;
   }, [tournament]);
-
-  const published = !!tournament && !!ctx;
-  const tabs: ReadonlyArray<{ key: TabKey; label: string; badge?: string }> = published
-    ? [
-        { key: 'schedule', label: 'Schedule' },
-        { key: 'live', label: 'Live', ...(onCourt ? { badge: '●' } : {}) },
-        { key: 'players', label: 'Players' },
-        { key: 'knockouts', label: 'Knockouts' },
-        ...(votingInBanner ? [] : [{ key: 'predict', label: 'Predict', ...(votingOpen ? { badge: 'Open' } : {}) }]),
-        ...extraTabs.map((t) => ({ key: t.key, label: t.label })),
-        { key: 'recordings', label: 'Recordings' },
-        { key: 'rules', label: 'Rules' }
-      ]
-    : [
-        { key: 'schedule', label: 'Schedule' },
-        { key: 'live', label: 'Live', ...(onCourt ? { badge: '●' } : {}) },
-        ...(hasBallot ? [{ key: 'predict', label: 'Predict', ...(votingOpen ? { badge: 'Open' } : {}) }] : []),
-        { key: 'recordings', label: 'Recordings' }
-      ];
-
   const meta = [dateRange, tournament?.venue].filter(Boolean).join(' · ');
 
+  // Tile details.
+  const fixtures = (tournament?.fixtures ?? []).filter((f) => !isByeFixture(f));
+  const nowKey = (() => {
+    const d = new Date();
+    const p = (n: number) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+  })();
+  const next = [...fixtures].sort(compareFixtureTime).find((f) => f.date && f.time && `${f.date} ${f.time}` >= nowKey);
+  const entries = (tournament?.categories ?? []).reduce((n, c) => n + c.pools.filter((p) => !p.listOnly).reduce((m, p) => m + p.entries.length, 0), 0);
+  const ballotShown = shownBallot(predictions);
+  const predictionsOpen = predictions.ballot.some((c) => predictions.open.has(c.id));
+  const predictionCount = Object.values(predictions.tallies).reduce((n, c) => n + Object.values(c).reduce((a, b) => a + b, 0), 0);
+  const year = tournament?.year ?? new Date().getFullYear();
+
+  const sections: Section[] = [
+    ...(registration && registrationOpen(registration)
+      ? [
+          {
+            key: 'register',
+            title: 'Register now',
+            detail: `${regStats?.count ?? 0} registered so far`,
+            icon: ClipboardPen,
+            tone: 'lime' as const,
+            badge: 'Open',
+            href: `/${slug}/register`
+          }
+        ]
+      : []),
+    {
+      key: 'players',
+      title: `${year} Players & Categories`,
+      detail: published
+        ? `${tournament!.categories.length} events · ${entries} players & pairs`
+        : regStats
+          ? `${regStats.count} players registered`
+          : "Who's playing",
+      icon: Users,
+      tone: 'emerald',
+      render: () => (
+        <div className="space-y-6">
+          {ctx ? <TournamentPlayersView ctx={ctx} /> : null}
+          {!ctx && registration ? <RegisteredPlayers config={registration} stats={regStats} /> : null}
+          {!ctx && !registration ? <ComingSoon loaded={loaded} /> : null}
+        </div>
+      )
+    },
+    ...(ballotShown.length || predictionsOpen
+      ? [
+          {
+            key: 'predictions',
+            title: 'Predict the Champions',
+            detail: predictionsOpen ? `Open now · ${predictionCount} predictions` : `Closed · ${predictionCount} predictions`,
+            icon: Sparkles,
+            tone: 'violet' as const,
+            badge: predictionsOpen ? 'Open' : undefined,
+            render: () => <PredictionsView sport={sport} />
+          }
+        ]
+      : []),
+    {
+      key: 'schedule',
+      title: 'Schedule',
+      detail: next ? `Next: ${formatFixtureDate(next.date)}, ${clock12(next.time)}` : published ? `${fixtures.length} matches` : 'Coming soon',
+      icon: CalendarDays,
+      tone: 'sky',
+      render: () => (ctx ? <OrderOfPlay ctx={ctx} live={live} /> : <ComingSoon loaded={loaded} />)
+    },
+    {
+      key: 'live',
+      title: 'Live',
+      detail: onCourt ? 'A match is on court now' : 'Live score & stream',
+      icon: Radio,
+      tone: 'rose',
+      badge: onCourt ? 'Live' : undefined,
+      render: () => <LiveView sport={sport} />
+    },
+    ...(champions.length
+      ? [
+          {
+            key: 'champions',
+            title: 'Hall of Champions',
+            detail: `${champions.length} past champions`,
+            icon: Trophy,
+            tone: 'amber' as const,
+            render: () => <PastChampions sport={sport} />
+          }
+        ]
+      : []),
+    ...(published
+      ? [
+          {
+            key: 'knockouts',
+            title: 'Knockouts',
+            detail: 'Semifinals & finals',
+            icon: GitBranch,
+            tone: 'slate' as const,
+            render: () => <TournamentBracketView ctx={ctx!} live={live} />
+          }
+        ]
+      : []),
+    ...extraTabs.map((t) => ({ key: t.key, title: t.label, detail: '', icon: ScrollText, tone: 'slate' as const, render: t.render })),
+    { key: 'recordings', title: 'Recordings', detail: 'Watch past matches', icon: Video, tone: 'slate', render: () => <RecordingsView sport={sport} /> },
+    ...(published
+      ? [{ key: 'rules', title: 'Rules', detail: 'Scoring & format', icon: ScrollText, tone: 'slate' as const, render: () => <TournamentRulesView ctx={ctx!} /> }]
+      : []),
+    { key: 'photos', title: 'Photos', detail: 'From the courts', icon: Camera, tone: 'slate', href: `/photos?sport=${slug}` }
+  ];
+
+  const current = sectionKey ? sections.find((s) => s.key === sectionKey && s.render) : undefined;
+
+  // ── Sub-page ────────────────────────────────────────────────────────────
+  if (sectionKey) {
+    return (
+      <div className="relative space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Link
+            to={`/${slug}`}
+            className="group inline-flex items-center gap-1.5 rounded-full border border-line bg-white px-3.5 py-2 text-xs font-black uppercase tracking-wide text-emerald-800 shadow-sm hover:border-emerald-400"
+          >
+            <ArrowLeft className="size-3.5 transition-transform group-hover:-translate-x-0.5" aria-hidden />
+            {card.label}
+          </Link>
+          {onCourt && sectionKey !== 'live' ? (
+            <Link to={`/${slug}/live`} className="inline-flex items-center gap-1.5 rounded-full bg-rose-500 px-3 py-1.5 text-[11px] font-black uppercase tracking-wide text-white">
+              <span className="npl-glow-pulse size-1.5 rounded-full bg-white" aria-hidden /> Live now
+            </Link>
+          ) : null}
+        </div>
+        {current ? (
+          <>
+            <header className="flex items-center gap-3">
+              <span className={`grid size-11 place-items-center rounded-2xl ${TONE[current.tone].icon}`}>
+                <current.icon className="size-5" aria-hidden />
+              </span>
+              <div>
+                <p className="text-[11px] font-black uppercase tracking-[0.16em] text-emerald-700">{tournament?.title ?? card.label}</p>
+                <h1 className="portal-display text-4xl sm:text-5xl text-ink tracking-wide leading-none">{current.title}</h1>
+              </div>
+            </header>
+            <Reveal>{current.render!()}</Reveal>
+          </>
+        ) : (
+          <p className="rounded-2xl border border-line bg-paper-soft px-6 py-12 text-center text-sm text-slate-500">
+            This page isn't available yet. <Link to={`/${slug}`} className="font-bold text-emerald-700">Back to {card.label}</Link>
+          </p>
+        )}
+      </div>
+    );
+  }
+
+  // ── Landing ─────────────────────────────────────────────────────────────
   return (
     <div className="relative space-y-6">
       <Reveal className="relative z-10">
@@ -96,74 +267,73 @@ export default function TournamentHubPage({ sport, extraTabs = [] }: { sport: Sp
           meta={meta || registration?.shortDates || undefined}
           live={onCourt}
           actions={
-            <>
-              {registration ? <RegisterButton config={registration} slug={slug} /> : null}
-              <Link
-                to={`/photos?sport=${slug}`}
-                className="inline-flex items-center gap-1.5 rounded-full bg-white text-slate-950 font-bold text-xs uppercase tracking-wide px-4 py-2.5 shadow-lg"
-              >
-                <Camera className="size-3.5" aria-hidden />
-                Photos
-              </Link>
-              <Link
-                to={`/score/${slug}`}
-                className="inline-flex items-center gap-1.5 rounded-full bg-white/10 text-white border border-white/30 font-bold text-xs uppercase tracking-wide px-4 py-2.5 backdrop-blur-sm hover:bg-white/20"
-              >
-                <Monitor className="size-3.5" aria-hidden />
-                Court scoreboard
-              </Link>
-            </>
+            <Link
+              to={`/score/${slug}`}
+              className="inline-flex items-center gap-1.5 rounded-full bg-white/10 text-white border border-white/30 font-bold text-xs uppercase tracking-wide px-4 py-2.5 backdrop-blur-sm hover:bg-white/20"
+            >
+              <Monitor className="size-3.5" aria-hidden />
+              Court scoreboard
+            </Link>
           }
         />
       </Reveal>
 
-      {registration ? (
+      {registration && registrationOpen(registration) ? (
         <Reveal delayMs={60} className="relative z-10">
           <RegistrationBanner config={registration} slug={slug} sport={sport} />
         </Reveal>
       ) : null}
 
-      <Reveal delayMs={70} className="relative z-10">
-        <PastChampions sport={sport} />
+      <Reveal delayMs={80} className="relative z-10">
+        <nav aria-label={`${card.label} sections`} className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
+          {sections
+            .filter((s) => s.key !== 'register')
+            .map((s, i) => (
+              <SectionTile key={s.key} s={s} to={s.href ?? `/${slug}/${s.key}`} featured={i < 2} />
+            ))}
+        </nav>
       </Reveal>
 
-      <Reveal delayMs={80} className="relative z-10">
+      <Reveal delayMs={120} className="relative z-10">
         <PhotoStrip images={card.galleryImages} slug={slug} />
       </Reveal>
-
-      <Reveal delayMs={120} className="relative z-10 space-y-4">
-        {votingOpen && !votingInBanner && tab !== 'predict' ? (
-          <button
-            type="button"
-            onClick={() => setTab('predict')}
-            className="w-full flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-left hover:bg-emerald-100"
-          >
-            <span className="inline-flex items-center gap-2 text-sm font-black text-ink">
-              <Sparkles className="size-4 text-emerald-600" aria-hidden />
-              Predict the champions — predictions are open for your villa
-            </span>
-            <span className="text-xs font-bold uppercase tracking-wide text-emerald-700">Predict now →</span>
-          </button>
-        ) : null}
-        <HubTabs tabs={tabs} active={tab} onChange={setTab} />
-        <div>
-          {tab === 'schedule' ? (
-            ctx ? (
-              <OrderOfPlay ctx={ctx} live={live} />
-            ) : (
-              <ComingSoon loaded={loaded} />
-            )
-          ) : null}
-          {tab === 'live' ? <LiveView sport={sport} /> : null}
-          {tab === 'players' && ctx ? <TournamentPlayersView ctx={ctx} /> : null}
-          {tab === 'knockouts' && ctx ? <TournamentBracketView ctx={ctx} live={live} /> : null}
-          {tab === 'predict' ? <PredictionsView sport={sport} /> : null}
-          {tab === 'recordings' ? <RecordingsView sport={sport} /> : null}
-          {extraTabs.find((t) => t.key === tab)?.render() ?? null}
-          {tab === 'rules' && ctx ? <TournamentRulesView ctx={ctx} /> : null}
-        </div>
-      </Reveal>
     </div>
+  );
+}
+
+function SectionTile({ s, to, featured }: { s: Section; to: string; featured: boolean }) {
+  const tone = TONE[s.tone];
+  const live = s.badge === 'Live';
+  return (
+    <Link
+      to={to}
+      className={`group relative flex flex-col justify-between gap-4 overflow-hidden rounded-3xl border bg-gradient-to-br ${tone.glow} to-white p-4 sm:p-5 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-lg ${
+        live ? 'border-rose-300 ring-2 ring-rose-200' : 'border-line'
+      } ${tone.ring} ${featured ? 'min-h-[9.5rem] sm:min-h-[11rem]' : 'min-h-[7.5rem] sm:min-h-[9rem]'}`}
+    >
+      <div className="flex items-start justify-between gap-2">
+        <span className={`grid size-10 sm:size-12 place-items-center rounded-2xl shadow-sm ${tone.icon}`}>
+          <s.icon className="size-5 sm:size-6" aria-hidden />
+        </span>
+        {s.badge ? (
+          <span
+            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-black uppercase tracking-wider ${
+              live ? 'bg-rose-500 text-white' : 'bg-emerald-600 text-white'
+            }`}
+          >
+            {live ? <span className="npl-glow-pulse size-1.5 rounded-full bg-white" aria-hidden /> : null}
+            {s.badge}
+          </span>
+        ) : null}
+      </div>
+      <div className="space-y-0.5">
+        <p className={`portal-display leading-none tracking-wide text-ink ${featured ? 'text-2xl sm:text-4xl' : 'text-xl sm:text-3xl'}`}>{s.title}</p>
+        <p className="flex items-center gap-1 text-xs font-semibold text-slate-500">
+          <span className="truncate">{s.detail}</span>
+          <ChevronRight className="ml-auto size-4 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5" aria-hidden />
+        </p>
+      </div>
+    </Link>
   );
 }
 

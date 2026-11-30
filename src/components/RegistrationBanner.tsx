@@ -97,7 +97,7 @@ export function RegisteredCount({ stats, open }: { stats: RegisteredStats | null
  * category (Kids · Singles, …) with a table of its players, and a name
  * search within the tab. Rows slide in one after another on each switch.
  */
-function RegisteredPlayers({ config, stats }: { config: RegistrationConfig; stats: RegisteredStats | null }) {
+export function RegisteredPlayers({ config, stats }: { config: RegistrationConfig; stats: RegisteredStats | null }) {
   const [query, setQuery] = useState('');
   const [tabId, setTabId] = useState<string | null>(null);
   /** Last name tapped (n replays the serve on a repeat tap) — shows ServePopup on that row. */
