@@ -1,0 +1,43 @@
+src/components/tournamentAdmin/LivePanel.tsx
+  s_817f7292661c84::t_fcc90655ce66bb 79-80,82-87,117-118,131-132,195,203
+src/components/TennisScoreDisplay.tsx
+  s_817f7292661c84::t_be37f754f9d6e1 4,34-36,58-62
+src/utils/completedMatches.ts
+  s_817f7292661c84::t_eaaf5483d7aadb 25-44,139-141,199-201
+src/pages/AdminResultsPage.tsx
+  s_817f7292661c84::t_bc65160179dd6c 286
+  s_817f7292661c84::t_4e4ae5f6017e93 12
+src/components/WinnerCelebration.tsx
+  s_817f7292661c84::t_ea80f9cf0c1e0d 102-108,179
+  s_817f7292661c84::t_b8624f1393254d 109-110,283
+  s_817f7292661c84::t_fd5a569d196a3e 356-357
+src/utils/tennisScoring.ts
+  s_817f7292661c84::t_e598f4e20b1ba7 390-410
+src/pages/LiveScoreboard.tsx
+  s_817f7292661c84::t_11980b144b6ad6 63-66,671,717
+  s_817f7292661c84::t_fd5a569d196a3e 89,92-96,121
+  s_817f7292661c84::t_f5ee0b91740d28 56-62,67-68,651,672,678,681,697,718,724,727
+  s_817f7292661c84::t_be37f754f9d6e1 41-42,391-405
+  s_817f7292661c84::t_cecc222b4695cd 406
+src/data/tournamentData.ts
+  s_817f7292661c84::t_eaaf5483d7aadb 200-201,272-276
+src/components/tournamentAdmin/ResultsPanel.tsx
+  s_817f7292661c84::t_bc65160179dd6c 18
+  s_817f7292661c84::t_42a1b6250638fc 149-162
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "0ff61b0257feb8c83bb08fc38cb3fdc045954c49",
+  "prompts": {},
+  "sessions": {
+    "s_817f7292661c84": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "74f2b191-ef87-4df8-b61c-05c66d09126e",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Somesh Saraf <somesh.saraf@gmail.com>"
+    }
+  }
+}
