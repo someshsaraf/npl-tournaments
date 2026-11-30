@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import {
   STAGE_LABEL,
@@ -11,6 +11,7 @@ import {
 } from '../../data/tournament';
 import {
   compareFixtureTime,
+  formatFixtureDate,
   fixtureStageLabel,
   generateCategoryFixtures,
   isByeFixture,
@@ -20,13 +21,15 @@ import {
   type TournamentContext
 } from '../../utils/tournament';
 import { Btn, CommitInput, ConfirmBtn, FieldLabel, Notice, Panel, inputBaseCls, inputCls } from './ui';
-import { defaultSessionsText, parseSessions, sessionSchedule, type SessionScheduleOptions } from '../../utils/sessionSchedule';
+import { defaultSessionsText, parseSessions, parseUnavailable, sessionSchedule, type SessionScheduleOptions } from '../../utils/sessionSchedule';
 import { useRegistrations } from '../../hooks/useRegistrations';
 import { isRegistrationKey } from '../../data/registration';
 
 /** Timetable settings shared by Generate and "Plan times". */
 interface PlanSettings {
   sessions: string;
+  /** "Somesh: 2026-12-04" per line. */
+  unavailable: string;
   courts: string;
   adult: string;
   kids: string;
@@ -54,7 +57,8 @@ function planOptions(p: PlanSettings): Omit<SessionScheduleOptions, 'fixed'> {
     restMinutes: num(p.rest, 'Rest minutes'),
     maxPerSession: num(p.perSession, 'Matches per session', 1),
     kidsWeekendEveningsOnly: p.kidsWeekendEvenings,
-    finalsOnLastDay: p.finalsLastDay
+    finalsOnLastDay: p.finalsLastDay,
+    unavailable: parseUnavailable(p.unavailable)
   };
 }
 
@@ -71,33 +75,29 @@ export function SchedulePanel({
   onChange: (next: Tournament) => void;
 }) {
   const [error, setError] = useState<string | null>(null);
+  const [view, setView] = useState<'date' | 'category'>('date');
   const [planMsg, setPlanMsg] = useState<{ tone: 'ok' | 'warn'; text: string } | null>(null);
   const registrations = useRegistrations();
   const matchDays = isRegistrationKey(t.sport) ? (registrations.all[t.sport]?.weekends.flat() ?? []) : [];
-  const daysKey = matchDays.join(',');
-  const [plan, setPlan] = useState<PlanSettings>(() => ({
-    sessions: defaultSessionsText(matchDays),
-    courts: '1',
-    adult: '30',
-    kids: '20',
-    set: '60',
-    gap: '5',
-    rest: '30',
-    perSession: '2',
-    kidsWeekendEvenings: true,
-    finalsLastDay: true
-  }));
-  // The tournament's dates load after the page opens: fill the sessions from them
-  // (unless the admin has already typed their own).
-  const sessionsEdited = useRef(false);
-  useEffect(() => {
-    if (registrations.loading || sessionsEdited.current || !daysKey) return;
-    setPlan((p) => ({ ...p, sessions: defaultSessionsText(daysKey.split(',')) }));
-  }, [daysKey, registrations.loading]);
-  const updatePlan = (next: PlanSettings) => {
-    if (next.sessions !== plan.sessions) sessionsEdited.current = true;
-    setPlan(next);
+  // Saved with the draft (admin-only), so sessions and availability survive a reload.
+  // Sessions default to the tournament's match days until edited.
+  const saved = t.timetable ?? {};
+  const str = (k: keyof PlanSettings, d: string) => (typeof saved[k] === 'string' ? (saved[k] as string) : d);
+  const bool = (k: keyof PlanSettings, d: boolean) => (typeof saved[k] === 'boolean' ? (saved[k] as boolean) : d);
+  const plan: PlanSettings = {
+    sessions: str('sessions', defaultSessionsText(matchDays)),
+    unavailable: str('unavailable', ''),
+    courts: str('courts', '1'),
+    adult: str('adult', '30'),
+    kids: str('kids', '20'),
+    set: str('set', '60'),
+    gap: str('gap', '5'),
+    rest: str('rest', '30'),
+    perSession: str('perSession', '2'),
+    kidsWeekendEvenings: bool('kidsWeekendEvenings', true),
+    finalsLastDay: bool('finalsLastDay', true)
   };
+  const updatePlan = (next: PlanSettings) => onChange({ ...t, timetable: { ...next } });
 
   /** Put date/time/court on `todo`, around the matches in `keep` that already have times. */
   const lay = (base: Tournament, todo: TournamentFixture[], keep: TournamentFixture[]) => {
@@ -209,9 +209,33 @@ export function SchedulePanel({
 
       <TimetablePanel plan={plan} setPlan={updatePlan} hasFixtures={t.fixtures.length > 0} onReplan={replan} />
 
-      {t.categories.map((c) => (
-        <CategoryFixtures key={c.id} t={t} ctx={ctx} cat={c} onChange={onChange} setFixture={setFixture} />
-      ))}
+      {t.fixtures.length > 0 ? (
+        <div className="inline-flex rounded-full border border-slate-700 bg-slate-900 p-1" role="tablist" aria-label="Schedule view">
+          {(
+            [
+              ['date', 'By date & time'],
+              ['category', 'By category']
+            ] as const
+          ).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              aria-selected={view === key}
+              onClick={() => setView(key)}
+              className={`rounded-full px-4 py-1.5 text-xs font-bold ${view === key ? 'bg-lime-400 text-slate-950' : 'text-slate-300 hover:text-white'}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      ) : null}
+
+      {view === 'date' ? (
+        <ChronologicalFixtures t={t} ctx={ctx} onChange={onChange} setFixture={setFixture} />
+      ) : (
+        t.categories.map((c) => <CategoryFixtures key={c.id} t={t} ctx={ctx} cat={c} onChange={onChange} setFixture={setFixture} />)
+      )}
     </div>
   );
 }
@@ -250,6 +274,20 @@ function TimetablePanel({
             className={`${inputCls} font-mono text-xs`}
             placeholder={'2026-12-05 06:30-09:30\n2026-12-05 17:00-21:30'}
           />
+          <span className="mt-3 block">
+            <FieldLabel>Players not available (one per line: name: dates)</FieldLabel>
+          </span>
+          <textarea
+            value={plan.unavailable}
+            onChange={(e) => set({ unavailable: e.target.value })}
+            rows={3}
+            spellCheck={false}
+            className={`${inputCls} font-mono text-xs`}
+            placeholder={'Somesh: 2026-12-04'}
+          />
+          <span className="text-[11px] text-slate-500">
+            First name or full name. Their matches (singles, doubles, combination) won't go on those dates.
+          </span>
         </label>
         <div className="grid gap-3 grid-cols-2 sm:grid-cols-3 content-start">
           {numField('adult', 'Adult match (min)')}
@@ -289,6 +327,67 @@ function sideKey(s: FixtureSide): string {
   return s.kind === 'entry' ? `entry:${s.entryId}` : 'auto';
 }
 
+/** Every match in one timetable: day by day, in time order (matches without a time at the end). */
+function ChronologicalFixtures({
+  t,
+  ctx,
+  onChange,
+  setFixture
+}: {
+  t: Tournament;
+  ctx: TournamentContext;
+  onChange: (next: Tournament) => void;
+  setFixture: (id: string, patch: Partial<TournamentFixture>) => void;
+}) {
+  const cats = new Map(t.categories.map((c) => [c.id, c]));
+  const rows = useMemo(
+    () => t.fixtures.filter((f) => cats.has(f.categoryId) && !isByeFixture(f)).sort(compareFixtureTime),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [t.fixtures, t.categories]
+  );
+  if (rows.length === 0) return null;
+  const groups: Array<{ date: string; rows: TournamentFixture[] }> = [];
+  for (const f of rows) {
+    const last = groups[groups.length - 1];
+    if (last && last.date === f.date) last.rows.push(f);
+    else groups.push({ date: f.date, rows: [f] });
+  }
+  const played = rows.filter((f) => resultFor(ctx, f.id)).length;
+  return (
+    <Panel title="Schedule" subtitle={`${rows.length} matches in date and time order · ${played} played. Edit any date, time or court here.`}>
+      <div className="overflow-x-auto -mx-1">
+        <table className="w-full text-sm min-w-[960px]">
+          <thead>
+            <tr className="text-[10px] uppercase tracking-wider text-slate-500 text-left">
+              <th className="py-2 px-1 w-40">Category</th>
+              <th className="py-2 px-1 w-20">Round</th>
+              <th className="py-2 px-1">Side A</th>
+              <th className="py-2 px-1">Side B</th>
+              <th className="py-2 px-1 w-36">Date</th>
+              <th className="py-2 px-1 w-28">Time</th>
+              <th className="py-2 px-1 w-20">Court</th>
+              <th className="py-2 px-1 w-10" />
+            </tr>
+          </thead>
+          {groups.map((g) => (
+            <tbody key={g.date || 'none'}>
+              <tr>
+                <td colSpan={8} className="pt-4 pb-1 px-1 text-xs font-black uppercase tracking-wider text-lime-300">
+                  {g.date ? formatFixtureDate(g.date) : 'No date yet'}
+                  <span className="ml-2 font-bold text-slate-500 normal-case tracking-normal">{g.rows.length} matches</span>
+                </td>
+              </tr>
+              {g.rows.map((f) => (
+                <FixtureRow key={f.id} t={t} ctx={ctx} cat={cats.get(f.categoryId)!} f={f} onChange={onChange} setFixture={setFixture} showCategory />
+              ))}
+            </tbody>
+          ))}
+        </table>
+      </div>
+    </Panel>
+  );
+}
+
 function CategoryFixtures({
   t,
   ctx,
@@ -309,23 +408,7 @@ function CategoryFixtures({
         .sort((a, b) => STAGES.indexOf(a.stage) - STAGES.indexOf(b.stage) || compareFixtureTime(a, b)),
     [t.fixtures, cat.id]
   );
-  const entries = cat.pools.flatMap((p) => p.entries);
   if (fixtures.length === 0) return null;
-
-  /** Pin a knockout side to an entry, or restore the generated placeholder ("auto"). */
-  const pinSide = (f: TournamentFixture, which: 'A' | 'B', value: string) => {
-    const sideKeyName = which === 'A' ? 'sideA' : 'sideB';
-    const autoKeyName = which === 'A' ? 'autoSideA' : 'autoSideB';
-    const auto = f[autoKeyName] ?? f[sideKeyName];
-    if (value === 'auto') {
-      const next: TournamentFixture = { ...f, [sideKeyName]: auto };
-      delete next[autoKeyName];
-      onChange({ ...t, fixtures: t.fixtures.map((x) => (x.id === f.id ? next : x)) });
-      return;
-    }
-    const entryId = value.replace(/^entry:/, '');
-    setFixture(f.id, { [sideKeyName]: { kind: 'entry', entryId }, [autoKeyName]: auto });
-  };
 
   return (
     <Panel
@@ -346,110 +429,9 @@ function CategoryFixtures({
             </tr>
           </thead>
           <tbody>
-            {fixtures.map((f) => {
-              const result = resultFor(ctx, f.id);
-              const bye = isByeFixture(f);
-              const sideCell = (which: 'A' | 'B') => {
-                const side = which === 'A' ? f.sideA : f.sideB;
-                const auto = (which === 'A' ? f.autoSideA : f.autoSideB) ?? side;
-                const resolved = resolveSide(ctx, side);
-                if (bye) {
-                  return <span className={side.kind === 'bye' ? 'text-slate-500 italic' : 'text-slate-100'}>{resolved.label}</span>;
-                }
-                if (f.stage === 'pool') {
-                  // Pool matches: swap in any entry from the same pool.
-                  const choices = cat.pools.find((p) => p.id === f.poolId)?.entries ?? entries;
-                  const key = which === 'A' ? 'sideA' : 'sideB';
-                  return (
-                    <select
-                      value={side.kind === 'entry' ? side.entryId : ''}
-                      onChange={(e) =>
-                        setFixture(f.id, { [key]: e.target.value ? { kind: 'entry', entryId: e.target.value } : { kind: 'tbd' } })
-                      }
-                      className={`${inputCls} py-1.5`}
-                      aria-label={`${fixtureStageLabel(ctx, f)} side ${which}`}
-                    >
-                      <option value="">TBD</option>
-                      {choices.map((e) => (
-                        <option key={e.id} value={e.id}>
-                          {e.name}
-                        </option>
-                      ))}
-                    </select>
-                  );
-                }
-                const autoLabel = resolveSide(ctx, auto).label;
-                return (
-                  <select
-                    value={side.kind === 'entry' && (which === 'A' ? f.autoSideA : f.autoSideB) ? sideKey(side) : 'auto'}
-                    onChange={(e) => pinSide(f, which, e.target.value)}
-                    className={`${inputCls} py-1.5`}
-                    aria-label={`${fixtureStageLabel(ctx, f)} side ${which}`}
-                  >
-                    <option value="auto">Auto: {autoLabel}</option>
-                    {entries.map((e) => (
-                      <option key={e.id} value={`entry:${e.id}`}>
-                        {e.name}
-                      </option>
-                    ))}
-                  </select>
-                );
-              };
-              return (
-                <tr key={f.id} className={`border-t border-slate-800 ${result ? 'bg-emerald-950/20' : ''}`}>
-                  <td className="py-2 px-1">
-                    <span className="text-xs font-black text-lime-300">{fixtureStageLabel(ctx, f)}</span>
-                    {result ? <p className="text-[10px] text-emerald-300">{result.result}</p> : null}
-                  </td>
-                  <td className="py-2 px-1">{sideCell('A')}</td>
-                  <td className="py-2 px-1">{sideCell('B')}</td>
-                  {bye ? (
-                    <td colSpan={3} className="py-2 px-1 text-xs text-slate-500">
-                      Walkover — {resolveSide(ctx, f.sideA).isBye ? 'Side B' : 'Side A'} advances
-                    </td>
-                  ) : (
-                    <>
-                      <td className="py-2 px-1">
-                        <input
-                          type="date"
-                          value={f.date}
-                          onChange={(e) => setFixture(f.id, { date: e.target.value })}
-                          className={`${inputCls} py-1.5`}
-                          aria-label="Date"
-                        />
-                      </td>
-                      <td className="py-2 px-1">
-                        <input
-                          type="time"
-                          value={f.time}
-                          onChange={(e) => setFixture(f.id, { time: e.target.value })}
-                          className={`${inputCls} py-1.5`}
-                          aria-label="Time"
-                        />
-                      </td>
-                      <td className="py-2 px-1">
-                        <CommitInput
-                          value={f.court}
-                          maxLength={30}
-                          onCommit={(v) => setFixture(f.id, { court: v.trim() })}
-                          className={`${inputCls} py-1.5`}
-                          aria-label="Court"
-                        />
-                      </td>
-                    </>
-                  )}
-                  <td className="py-2 px-1 text-right">
-                    <ConfirmBtn
-                      small
-                      onConfirm={() => onChange({ ...t, fixtures: t.fixtures.filter((x) => x.id !== f.id) })}
-                      confirmLabel="Delete?"
-                    >
-                      <Trash2 className="size-3" aria-label="Delete match" />
-                    </ConfirmBtn>
-                  </td>
-                </tr>
-              );
-            })}
+            {fixtures.map((f) => (
+              <FixtureRow key={f.id} t={t} ctx={ctx} cat={cat} f={f} onChange={onChange} setFixture={setFixture} />
+            ))}
           </tbody>
         </table>
       </div>
@@ -459,6 +441,146 @@ function CategoryFixtures({
         nextOrder={Math.max(0, ...t.fixtures.map((f) => f.order)) + 1}
       />
     </Panel>
+  );
+}
+
+/** One editable match row: players (pool swap / knockout pin), date, time, court, delete. */
+function FixtureRow({
+  t,
+  ctx,
+  cat,
+  f,
+  onChange,
+  setFixture,
+  showCategory
+}: {
+  t: Tournament;
+  ctx: TournamentContext;
+  cat: TournamentCategory;
+  f: TournamentFixture;
+  onChange: (next: Tournament) => void;
+  setFixture: (id: string, patch: Partial<TournamentFixture>) => void;
+  showCategory?: boolean;
+}) {
+  const entries = cat.pools.flatMap((p) => p.entries);
+
+  /** Pin a knockout side to an entry, or restore the generated placeholder ("auto"). */
+  const pinSide = (f: TournamentFixture, which: 'A' | 'B', value: string) => {
+    const sideKeyName = which === 'A' ? 'sideA' : 'sideB';
+    const autoKeyName = which === 'A' ? 'autoSideA' : 'autoSideB';
+    const auto = f[autoKeyName] ?? f[sideKeyName];
+    if (value === 'auto') {
+      const next: TournamentFixture = { ...f, [sideKeyName]: auto };
+      delete next[autoKeyName];
+      onChange({ ...t, fixtures: t.fixtures.map((x) => (x.id === f.id ? next : x)) });
+      return;
+    }
+    const entryId = value.replace(/^entry:/, '');
+    setFixture(f.id, { [sideKeyName]: { kind: 'entry', entryId }, [autoKeyName]: auto });
+  };
+
+  const result = resultFor(ctx, f.id);
+  const bye = isByeFixture(f);
+  const sideCell = (which: 'A' | 'B') => {
+    const side = which === 'A' ? f.sideA : f.sideB;
+    const auto = (which === 'A' ? f.autoSideA : f.autoSideB) ?? side;
+    const resolved = resolveSide(ctx, side);
+    if (bye) {
+      return <span className={side.kind === 'bye' ? 'text-slate-500 italic' : 'text-slate-100'}>{resolved.label}</span>;
+    }
+    if (f.stage === 'pool') {
+      // Pool matches: swap in any entry from the same pool.
+      const choices = cat.pools.find((p) => p.id === f.poolId)?.entries ?? entries;
+      const key = which === 'A' ? 'sideA' : 'sideB';
+      return (
+        <select
+          value={side.kind === 'entry' ? side.entryId : ''}
+          onChange={(e) =>
+            setFixture(f.id, { [key]: e.target.value ? { kind: 'entry', entryId: e.target.value } : { kind: 'tbd' } })
+          }
+          className={`${inputCls} py-1.5`}
+          aria-label={`${fixtureStageLabel(ctx, f)} side ${which}`}
+        >
+          <option value="">TBD</option>
+          {choices.map((e) => (
+            <option key={e.id} value={e.id}>
+              {e.name}
+            </option>
+          ))}
+        </select>
+      );
+    }
+    const autoLabel = resolveSide(ctx, auto).label;
+    return (
+      <select
+        value={side.kind === 'entry' && (which === 'A' ? f.autoSideA : f.autoSideB) ? sideKey(side) : 'auto'}
+        onChange={(e) => pinSide(f, which, e.target.value)}
+        className={`${inputCls} py-1.5`}
+        aria-label={`${fixtureStageLabel(ctx, f)} side ${which}`}
+      >
+        <option value="auto">Auto: {autoLabel}</option>
+        {entries.map((e) => (
+          <option key={e.id} value={`entry:${e.id}`}>
+            {e.name}
+          </option>
+        ))}
+      </select>
+    );
+  };
+  return (
+    <tr className={`border-t border-slate-800 ${result ? 'bg-emerald-950/20' : ''}`}>
+      {showCategory ? <td className="py-2 px-1 text-xs font-bold text-slate-200">{categoryLabel(cat)}</td> : null}
+      <td className="py-2 px-1">
+        <span className="text-xs font-black text-lime-300">{fixtureStageLabel(ctx, f)}</span>
+        {result ? <p className="text-[10px] text-emerald-300">{result.result}</p> : null}
+      </td>
+      <td className="py-2 px-1">{sideCell('A')}</td>
+      <td className="py-2 px-1">{sideCell('B')}</td>
+      {bye ? (
+        <td colSpan={3} className="py-2 px-1 text-xs text-slate-500">
+          Walkover — {resolveSide(ctx, f.sideA).isBye ? 'Side B' : 'Side A'} advances
+        </td>
+      ) : (
+        <>
+          <td className="py-2 px-1">
+            <input
+              type="date"
+              value={f.date}
+              onChange={(e) => setFixture(f.id, { date: e.target.value })}
+              className={`${inputCls} py-1.5`}
+              aria-label="Date"
+            />
+          </td>
+          <td className="py-2 px-1">
+            <input
+              type="time"
+              value={f.time}
+              onChange={(e) => setFixture(f.id, { time: e.target.value })}
+              className={`${inputCls} py-1.5`}
+              aria-label="Time"
+            />
+          </td>
+          <td className="py-2 px-1">
+            <CommitInput
+              value={f.court}
+              maxLength={30}
+              onCommit={(v) => setFixture(f.id, { court: v.trim() })}
+              className={`${inputCls} py-1.5`}
+              aria-label="Court"
+            />
+          </td>
+        </>
+      )}
+      <td className="py-2 px-1 text-right">
+        <ConfirmBtn
+          small
+          onConfirm={() => onChange({ ...t, fixtures: t.fixtures.filter((x) => x.id !== f.id) })}
+          confirmLabel="Delete?"
+        >
+          <Trash2 className="size-3" aria-label="Delete match" />
+        </ConfirmBtn>
+      </td>
+    </tr>
   );
 }
 

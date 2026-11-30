@@ -186,6 +186,18 @@ function normalizeBadmintonStageRules(raw: unknown): BadmintonStageRules {
 }
 
 /** `sportHint` fills in rows saved before tournaments carried their sport. */
+/** Schedule settings: short strings / booleans only. */
+function normalizeTimetable(raw: unknown): Record<string, string | boolean> | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const out: Record<string, string | boolean> = {};
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>).slice(0, 30)) {
+    if (!/^[a-zA-Z]{1,30}$/.test(k)) continue;
+    if (typeof v === 'boolean') out[k] = v;
+    else if (typeof v === 'string') out[k] = v.slice(0, 4000);
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
 export function normalizeTournament(raw: unknown, sportHint: Sport = 'tennis'): Tournament | null {
   if (!raw || typeof raw !== 'object') return null;
   const r = raw as Record<string, unknown>;
@@ -208,6 +220,7 @@ export function normalizeTournament(raw: unknown, sportHint: Sport = 'tennis'): 
     rules: normalizeStageRules(r.rules),
     badmintonRules: normalizeBadmintonStageRules(r.badmintonRules),
     pointsPerWin: Number.isFinite(ppw) && ppw >= 0 && ppw <= 10 ? ppw : 2,
+    ...(normalizeTimetable(r.timetable) ? { timetable: normalizeTimetable(r.timetable) } : {}),
     updatedAt: str(r.updatedAt, 40) || blank.updatedAt
   };
 }
@@ -253,7 +266,8 @@ export function publishTournament(database: Database, t: Tournament): Promise<vo
   const now = new Date().toISOString();
   return set(
     ref(database, `${tournamentPath(t.sport)}/published`),
-    toFirebaseWritable({ ...t, updatedAt: now, publishedAt: now })
+    // Schedule settings (player availability etc.) stay admin-only.
+    toFirebaseWritable({ ...t, timetable: undefined, updatedAt: now, publishedAt: now })
   );
 }
 
@@ -263,7 +277,7 @@ export function sameTournamentContent(a: Tournament, b: Tournament): boolean {
     if (Array.isArray(v)) return v.map(stable);
     if (v && typeof v === 'object') {
       return Object.keys(v as Record<string, unknown>)
-        .filter((k) => k !== 'updatedAt' && k !== 'publishedAt')
+        .filter((k) => k !== 'updatedAt' && k !== 'publishedAt' && k !== 'timetable')
         .sort()
         .reduce<Record<string, unknown>>((acc, k) => {
           const val = (v as Record<string, unknown>)[k];

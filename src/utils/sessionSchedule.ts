@@ -15,6 +15,7 @@ import { isByeFixture, rulesForCategory } from './tournament';
  *    combination) gets at least `restMinutes` between matches, and at most
  *    `maxPerSession` matches in one session;
  *  - kids' matches go only in Saturday/Sunday evening sessions;
+ *  - a player never plays on a date they're marked unavailable;
  *  - knockout rounds come after the pool stage (and each round after the
  *    previous one), with finals on the last day when `finalsOnLastDay`.
  * It tries many orders and keeps the one that fits the most matches, then
@@ -42,6 +43,8 @@ export interface SessionScheduleOptions {
   maxPerSession: number;
   kidsWeekendEveningsOnly: boolean;
   finalsOnLastDay: boolean;
+  /** Players who can't play on some dates (name = full name, or first name). */
+  unavailable?: Array<{ name: string; dates: string[] }>;
   /** Matches already on the timetable that stay where they are. */
   fixed?: TournamentFixture[];
   attempts?: number;
@@ -81,6 +84,23 @@ export function parseSessions(text: string): Session[] {
   });
   if (out.length === 0) throw new Error('Add at least one session.');
   return out.sort((a, b) => a.date.localeCompare(b.date) || a.start - b.start);
+}
+
+/**
+ * "Somesh: 2026-12-04, 2026-12-05" lines → availability. A line is a name, then
+ * one or more dates (YYYY-MM-DD). Throws on a bad line.
+ */
+export function parseUnavailable(text: string): Array<{ name: string; dates: string[] }> {
+  const out: Array<{ name: string; dates: string[] }> = [];
+  text.split(/\r?\n/).forEach((raw, i) => {
+    const line = raw.trim();
+    if (!line) return;
+    const dates = line.match(/\d{4}-\d{2}-\d{2}/g) ?? [];
+    const name = line.replace(/\d{4}-\d{2}-\d{2}/g, '').replace(/[:,;]/g, ' ').trim().replace(/\s+/g, ' ');
+    if (!name || dates.length === 0) throw new Error(`Availability line ${i + 1} should look like "Somesh: 2026-12-04".`);
+    out.push({ name, dates });
+  });
+  return out;
 }
 
 /** Default sessions for match days: Mon–Fri evening; Sat/Sun morning + evening. */
@@ -145,6 +165,19 @@ export function sessionSchedule(t: Tournament, fixtures: TournamentFixture[], o:
     return rulesForCategory(t, cat, f.stage).format === 'set' ? o.setMinutes : o.adultMinutes;
   };
 
+  // Player (normalised) → dates they can't play. "Somesh" matches "Somesh Saraf".
+  const away = new Map<string, Set<string>>();
+  const allPlayers = new Set([...entryPlayers.values()].flatMap((s) => [...s]));
+  for (const u of o.unavailable ?? []) {
+    const n = norm(u.name);
+    const hits = [...allPlayers].filter((p) => p === n || (!n.includes(' ') && p.split(' ')[0] === n));
+    for (const p of hits.length ? hits : [n]) {
+      const set = away.get(p) ?? new Set<string>();
+      u.dates.forEach((d) => set.add(d));
+      away.set(p, set);
+    }
+  }
+
   const todo = fixtures.filter((f) => !isByeFixture(f));
   const info = new Map(
     todo.map((f) => {
@@ -158,6 +191,7 @@ export function sessionSchedule(t: Tournament, fixtures: TournamentFixture[], o:
   const prereq = new Map(todo.map((f) => [f.id, before(f).map((g) => g.id)]));
 
   const allowedIn = (f: TournamentFixture, s: Session) => {
+    if (info.get(f.id)!.players.some((p) => away.get(p)?.has(s.date))) return false;
     if (o.kidsWeekendEveningsOnly && info.get(f.id)!.kids && !isWeekendEvening(s)) return false;
     if (o.finalsOnLastDay && f.stage === 'final' && s.date !== lastDate) return false;
     return true;

@@ -156,6 +156,12 @@ export interface Tournament {
   badmintonRules: BadmintonStageRules;
   /** Pool table points for a win (house rule: 2). */
   pointsPerWin: number;
+  /**
+   * Schedule tab settings (sessions, match lengths, player availability…),
+   * kept with the draft so they survive a reload. Admin-only: stripped when
+   * publishing (see publishTournament).
+   */
+  timetable?: Record<string, string | boolean>;
   updatedAt: string;
 }
 
