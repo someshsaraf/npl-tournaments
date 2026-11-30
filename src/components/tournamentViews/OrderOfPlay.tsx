@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { CalendarDays, Check, Clock, MapPin, Moon, Sun, Trophy } from 'lucide-react';
+import { CalendarDays, Check, Clock, MapPin, Moon, Sun, Trophy, User, X } from 'lucide-react';
 import type { MatchState } from '../../data/tournamentData';
 import { categoryLabel, type TournamentFixture } from '../../data/tournament';
 import {
@@ -17,7 +17,8 @@ import { fixtureScore } from './fixtureScore';
  * publish it: pick a day from the strip, then that day's matches session
  * by session (morning / evening), each with its time, court, round, both
  * players and the score once it's on. Pools stay hidden — pool matches show
- * as "Group stage".
+ * as "Group stage". Picking a player lists every match they're in, across
+ * all days.
  */
 
 type Row = { f: TournamentFixture; status: ReturnType<typeof fixtureStatus> };
@@ -58,8 +59,24 @@ const initials = (name: string) =>
 const AVATAR = ['bg-emerald-600', 'bg-sky-600', 'bg-amber-500', 'bg-rose-500', 'bg-violet-600', 'bg-teal-600', 'bg-orange-500', 'bg-indigo-600'];
 const avatarColour = (name: string) => AVATAR[[...name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % AVATAR.length];
 
+const key = (name: string) => name.trim().replace(/\s+/g, ' ').toLowerCase();
+
+/** Everyone in the draw, A–Z. */
+function allPlayers(ctx: TournamentContext): string[] {
+  const names = new Map<string, string>();
+  for (const c of ctx.tournament.categories)
+    for (const p of c.pools) for (const e of p.entries) for (const n of e.players) if (n.trim()) names.set(key(n), n.trim());
+  return [...names.values()].sort((a, b) => a.localeCompare(b));
+}
+
+/** Players on a match — once a knockout side is decided, its players count too. */
+function playersIn(ctx: TournamentContext, f: TournamentFixture): string[] {
+  return [resolveSide(ctx, f.sideA).entry, resolveSide(ctx, f.sideB).entry].flatMap((e) => (e ? e.players.map(key) : []));
+}
+
 export function OrderOfPlay({ ctx, live }: { ctx: TournamentContext; live: MatchState | null }) {
   const [category, setCategory] = useState('all');
+  const [player, setPlayer] = useState('');
   const rows = useMemo<Row[]>(
     () =>
       ctx.tournament.fixtures
@@ -68,7 +85,21 @@ export function OrderOfPlay({ ctx, live }: { ctx: TournamentContext; live: Match
         .map((f) => ({ f, status: fixtureStatus(ctx, f, live) })),
     [ctx, live]
   );
-  const shown = rows.filter((r) => category === 'all' || r.f.categoryId === category);
+  const players = useMemo(() => allPlayers(ctx), [ctx]);
+  // A match's number in its session's order of play (the same whatever is filtered).
+  const orderOf = useMemo(() => {
+    const map = new Map<string, number>();
+    const count = new Map<string, number>();
+    for (const r of rows) {
+      const k = `${r.f.date}|${Number(r.f.time.slice(0, 2)) < 12 ? 'am' : 'pm'}`;
+      count.set(k, (count.get(k) ?? 0) + 1);
+      map.set(r.f.id, count.get(k)!);
+    }
+    return map;
+  }, [rows]);
+  const shown = rows.filter(
+    (r) => (category === 'all' || r.f.categoryId === category) && (!player || playersIn(ctx, r.f).includes(key(player)))
+  );
 
   const days = useMemo(() => {
     const map = new Map<string, Row[]>();
@@ -97,6 +128,9 @@ export function OrderOfPlay({ ctx, live }: { ctx: TournamentContext; live: Match
 
   const categories = ctx.tournament.categories.filter((c) => rows.some((r) => r.f.categoryId === c.id));
   const nextUp = rows.find((r) => r.status === 'upcoming' && r.f.date === today);
+  const matchRow = (r: Row) => (
+    <MatchRow key={r.f.id} ctx={ctx} row={r} live={live} order={orderOf.get(r.f.id) ?? 0} isNext={nextUp?.f.id === r.f.id} />
+  );
 
   if (rows.length === 0) {
     return (
@@ -126,6 +160,43 @@ export function OrderOfPlay({ ctx, live }: { ctx: TournamentContext; live: Match
         </div>
       ) : null}
 
+      {/* Player filter */}
+      {players.length ? (
+        <div className="flex items-center gap-2">
+          <label className="relative flex-1 min-w-0 sm:flex-none sm:w-72">
+            <span className="sr-only">Show one player's matches</span>
+            <User className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" aria-hidden />
+            <select
+              value={player}
+              onChange={(e) => setPlayer(e.target.value)}
+              className={`w-full appearance-none rounded-full border py-2 pl-9 pr-8 text-sm font-semibold outline-none focus:ring-2 focus:ring-emerald-300 ${
+                player ? 'border-emerald-700 bg-emerald-50 text-emerald-900' : 'border-line bg-white text-ink-soft'
+              }`}
+            >
+              <option value="">All players — pick one to see their matches</option>
+              {players.map((n) => (
+                <option key={n} value={n}>
+                  {n}
+                </option>
+              ))}
+            </select>
+          </label>
+          {player ? (
+            <button
+              type="button"
+              onClick={() => setPlayer('')}
+              className="inline-flex shrink-0 items-center gap-1 rounded-full border border-line bg-white px-3 py-2 text-xs font-bold text-ink-soft hover:text-ink"
+            >
+              <X className="size-3.5" aria-hidden /> Clear
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+
+      {player ? (
+        <PlayerMatches name={player} days={days} render={matchRow} />
+      ) : (
+        <>
       {/* Day strip */}
       <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1 snap-x" role="tablist" aria-label="Match days">
         {days.map(([d, list]) => {
@@ -194,11 +265,36 @@ export function OrderOfPlay({ ctx, live }: { ctx: TournamentContext; live: Match
             ) : null}
             <span className="h-px flex-1 bg-line" aria-hidden />
           </h3>
-          <ol className="space-y-2">
-            {s.rows.map((r, i) => (
-              <MatchRow key={r.f.id} ctx={ctx} row={r} live={live} order={i + 1} isNext={nextUp?.f.id === r.f.id} />
-            ))}
-          </ol>
+          <ol className="space-y-2">{s.rows.map(matchRow)}</ol>
+        </section>
+      ))}
+        </>
+      )}
+    </div>
+  );
+}
+
+/** One player's matches, every day, in time order. */
+function PlayerMatches({ name, days, render }: { name: string; days: Array<[string, Row[]]>; render: (r: Row) => React.ReactNode }) {
+  const total = days.reduce((n, [, list]) => n + list.length, 0);
+  return (
+    <div className="space-y-4">
+      <header className="rounded-2xl bg-gradient-to-r from-slate-900 to-emerald-900 px-4 py-3 text-white">
+        <p className="text-[10px] font-black uppercase tracking-[0.2em] text-lime-300">Player schedule</p>
+        <p className="portal-display text-2xl sm:text-3xl tracking-wide leading-none">{name}</p>
+        <p className="mt-1 text-xs text-slate-200">
+          {total ? `${total} ${total === 1 ? 'match' : 'matches'}` : 'No matches yet'}
+          {total ? ' · finals and semifinals appear once they reach them' : ''}
+        </p>
+      </header>
+      {days.map(([d, list]) => (
+        <section key={d} className="space-y-2">
+          <h3 className="flex items-center gap-2 text-xs font-black uppercase tracking-[0.14em] text-ink">
+            <CalendarDays className="size-4 text-amber-500" aria-hidden />
+            {d === TBD ? 'Date and time to be announced' : dayParts(d).long}
+            <span className="h-px flex-1 bg-line" aria-hidden />
+          </h3>
+          <ol className="space-y-2">{list.map(render)}</ol>
         </section>
       ))}
     </div>

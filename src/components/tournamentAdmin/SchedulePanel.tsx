@@ -364,12 +364,25 @@ function ChronologicalFixtures({
   setFixture: (id: string, patch: Partial<TournamentFixture>) => void;
 }) {
   const cats = new Map(t.categories.map((c) => [c.id, c]));
-  const rows = useMemo(
+  const [player, setPlayer] = useState('');
+  const all = useMemo(
     () => t.fixtures.filter((f) => cats.has(f.categoryId) && !isByeFixture(f)).sort(compareFixtureTime),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [t.fixtures, t.categories]
   );
-  if (rows.length === 0) return null;
+  const players = useMemo(() => {
+    const names = new Map<string, string>();
+    for (const c of t.categories) for (const p of c.pools) for (const e of p.entries) for (const n of e.players) if (n.trim()) names.set(n.trim().toLowerCase(), n.trim());
+    return [...names.values()].sort((a, b) => a.localeCompare(b));
+  }, [t.categories]);
+  if (all.length === 0) return null;
+  const want = player.trim().toLowerCase();
+  // Matches with that player on a side (a knockout side counts once it's decided).
+  const rows = want
+    ? all.filter((f) =>
+        [resolveSide(ctx, f.sideA).entry, resolveSide(ctx, f.sideB).entry].some((e) => e?.players.some((n) => n.trim().toLowerCase() === want))
+      )
+    : all;
   const groups: Array<{ date: string; rows: TournamentFixture[] }> = [];
   for (const f of rows) {
     const last = groups[groups.length - 1];
@@ -379,6 +392,26 @@ function ChronologicalFixtures({
   const played = rows.filter((f) => resultFor(ctx, f.id)).length;
   return (
     <Panel title="Schedule" subtitle={`${rows.length} matches in date and time order · ${played} played. Edit any date, time or court here.`}>
+      <div className="flex flex-wrap items-center gap-2">
+        <select value={player} onChange={(e) => setPlayer(e.target.value)} className={`${inputCls} sm:w-72`} aria-label="Filter by player">
+          <option value="">All players</option>
+          {players.map((n) => (
+            <option key={n} value={n}>
+              {n}
+            </option>
+          ))}
+        </select>
+        {player ? (
+          <>
+            <span className="text-xs text-slate-400">
+              {rows.length} {rows.length === 1 ? 'match' : 'matches'} for {player}
+            </span>
+            <Btn small onClick={() => setPlayer('')}>
+              Clear
+            </Btn>
+          </>
+        ) : null}
+      </div>
       <div className="overflow-x-auto -mx-1">
         <table className="w-full text-sm min-w-[960px]">
           <thead>
