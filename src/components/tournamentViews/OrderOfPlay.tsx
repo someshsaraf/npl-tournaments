@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { CalendarDays, CalendarPlus, Check, Clock, MapPin, Moon, Star, Sun, Trophy, User, X } from 'lucide-react';
+import { CalendarDays, CalendarPlus, Check, ChevronDown, Clock, MapPin, Moon, Search, Star, Sun, Trophy, User, X } from 'lucide-react';
 import type { MatchState } from '../../data/tournamentData';
 import { categoryLabel, type TournamentFixture } from '../../data/tournament';
 import {
@@ -138,6 +138,50 @@ export function OrderOfPlay({ ctx, live, featuredId }: { ctx: TournamentContext;
 
   return (
     <div className="space-y-4">
+      {/* Player filter — "Find your matches" */}
+      {players.length ? (
+        <div
+          className={`flex flex-wrap items-center gap-3 rounded-2xl border-2 p-3 sm:p-4 shadow-sm ${
+            player ? 'border-emerald-600 bg-emerald-50' : 'border-lime-400 bg-gradient-to-r from-lime-50 to-white'
+          }`}
+        >
+          <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-emerald-700 text-white shadow">
+            <Search className="size-5" aria-hidden />
+          </span>
+          <label className="min-w-0 flex-1 basis-56">
+            <span className="block text-sm font-black text-ink">Find your matches</span>
+            <span className="block text-xs text-slate-500">Pick a player to see all their matches and add them to your calendar</span>
+            <span className="relative mt-2 block">
+              <User className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-emerald-700" aria-hidden />
+              <select
+                value={player}
+                onChange={(e) => setPlayer(e.target.value)}
+                className={`w-full appearance-none rounded-xl border-2 py-2.5 pl-9 pr-9 text-sm font-bold outline-none focus:ring-2 focus:ring-emerald-300 ${
+                  player ? 'border-emerald-600 bg-white text-emerald-900' : 'border-emerald-200 bg-white text-ink'
+                }`}
+              >
+                <option value="">Choose a player…</option>
+                {players.map((n) => (
+                  <option key={n} value={n}>
+                    {n}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-emerald-700" aria-hidden />
+            </span>
+          </label>
+          {player ? (
+            <button
+              type="button"
+              onClick={() => setPlayer('')}
+              className="inline-flex shrink-0 items-center gap-1 self-end rounded-xl border-2 border-emerald-200 bg-white px-3 py-2.5 text-xs font-bold text-emerald-800 hover:border-emerald-400"
+            >
+              <X className="size-3.5" aria-hidden /> Show everyone
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+
       {/* Category filter */}
       {categories.length > 1 ? (
         <div className="flex gap-1.5 overflow-x-auto pb-1 -mx-1 px-1">
@@ -153,39 +197,6 @@ export function OrderOfPlay({ ctx, live, featuredId }: { ctx: TournamentContext;
               {c.label}
             </button>
           ))}
-        </div>
-      ) : null}
-
-      {/* Player filter */}
-      {players.length ? (
-        <div className="flex items-center gap-2">
-          <label className="relative flex-1 min-w-0 sm:flex-none sm:w-72">
-            <span className="sr-only">Show one player's matches</span>
-            <User className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" aria-hidden />
-            <select
-              value={player}
-              onChange={(e) => setPlayer(e.target.value)}
-              className={`w-full appearance-none rounded-full border py-2 pl-9 pr-8 text-sm font-semibold outline-none focus:ring-2 focus:ring-emerald-300 ${
-                player ? 'border-emerald-700 bg-emerald-50 text-emerald-900' : 'border-line bg-white text-ink-soft'
-              }`}
-            >
-              <option value="">All players — pick one to see their matches</option>
-              {players.map((n) => (
-                <option key={n} value={n}>
-                  {n}
-                </option>
-              ))}
-            </select>
-          </label>
-          {player ? (
-            <button
-              type="button"
-              onClick={() => setPlayer('')}
-              className="inline-flex shrink-0 items-center gap-1 rounded-full border border-line bg-white px-3 py-2 text-xs font-bold text-ink-soft hover:text-ink"
-            >
-              <X className="size-3.5" aria-hidden /> Clear
-            </button>
-          ) : null}
         </div>
       ) : null}
 
