@@ -271,6 +271,12 @@ export function sessionSchedule(t: Tournament, fixtures: TournamentFixture[], o:
     fixedSlots.push({ f, slot: { date: f.date, start, end: start + durationOf(f), court: f.court || courts[0], session: si } });
   }
 
+  const dependents = new Map<string, string[]>();
+  for (const [id, pre] of prereq) for (const p of pre) dependents.set(p, [...(dependents.get(p) ?? []), id]);
+  // Order of the last day's finals: kids first, then the tournament's category order.
+  const catIndex = new Map(t.categories.map((c, i) => [c.id, i]));
+  const finalOrder = (f: TournamentFixture) => (info.get(f.id)!.kids ? -1 : (catIndex.get(f.categoryId) ?? 99));
+
   const attempt = (seed: number) => {
     let r = seed * 2654435761 + 1;
     const rand = () => {
@@ -303,8 +309,42 @@ export function sessionSchedule(t: Tournament, fixtures: TournamentFixture[], o:
         const g = done.get(id);
         return g && (g.date < date || (g.date === date && g.end + o.restMinutes <= start));
       });
+    // …and must end (with rest) before the later rounds already on the timetable.
+    const endsBeforeDependents = (f: TournamentFixture, date: string, end: number) =>
+      (dependents.get(f.id) ?? []).every((id) => {
+        const g = done.get(id);
+        return !g || g.date > date || (g.date === date && end + o.restMinutes <= g.start);
+      });
 
     let left = [...todo].sort(() => rand() - 0.5);
+    // Finals first: the climax of the last day, packed to the end of its
+    // (evening) session so pool matches can't take their time. Finals that
+    // don't fit there are planned with everything else.
+    if (o.finalsOnLastDay) {
+      const finals = left
+        .filter((f) => f.stage === 'final')
+        .sort((a, b) => finalOrder(a) - finalOrder(b) || rand() - 0.5);
+      const si = sessions.map((_, i) => i).reverse().find((i) => sessions[i].date === lastDate && (!finalsEvening || isEvening(sessions[i])));
+      if (si !== undefined) {
+        const s = sessions[si];
+        for (const court of courts) {
+          let cursor = s.end;
+          for (const f of [...finals].reverse()) {
+            if (done.has(f.id) || !allowedIn(f, s)) continue;
+            const { players, known, dur } = info.get(f.id)!;
+            for (let start = cursor - dur; start >= s.start; start -= 5) {
+              if (!courtFree(s.date, court, start, start + dur) || !restOk(players, s.date, start, start + dur)) continue;
+              const slot: Slot = { date: s.date, start, end: start + dur, court, session: si };
+              book(players, known, slot);
+              done.set(f.id, slot);
+              cursor = start - o.gapMinutes;
+              break;
+            }
+          }
+        }
+        left = left.filter((f) => !done.has(f.id));
+      }
+    }
     sessions.forEach((s, si) => {
       for (const court of courts) {
         let cursor = s.start;
@@ -316,7 +356,7 @@ export function sessionSchedule(t: Tournament, fixtures: TournamentFixture[], o:
             const end = cursor + dur;
             if (end > s.end || !allowedIn(f, s)) continue;
             if (!courtFree(s.date, court, cursor, end)) continue;
-            if (!finishedBefore(f, s.date, cursor)) continue;
+            if (!finishedBefore(f, s.date, cursor) || !endsBeforeDependents(f, s.date, end)) continue;
             if (known.some((p) => (perSession.get(`${p}|${si}`) ?? 0) >= o.maxPerSession)) continue;
             if (!restOk(players, s.date, cursor, end)) continue;
             // Most urgent first: fewest sessions left where it may still go, earlier stages first.
@@ -384,9 +424,6 @@ export function sessionSchedule(t: Tournament, fixtures: TournamentFixture[], o:
       fixedIds.add(f.id);
       if (!info.has(f.id)) info.set(f.id, { players: playersOf(f), known: knownOf(f), dur: slot.end - slot.start, kids: false });
     }
-    const dependents = new Map<string, string[]>();
-    for (const [id, pre] of prereq) for (const p of pre) dependents.set(p, [...(dependents.get(p) ?? []), id]);
-
     const fits = (id: string, slot: Slot) => {
       const f = byId.get(id)!;
       const s = sessions[slot.session];
@@ -430,7 +467,7 @@ export function sessionSchedule(t: Tournament, fixtures: TournamentFixture[], o:
       let moved = false;
       // From the fullest sessions, into the emptiest ones that would stay emptier after the move.
       for (const from of order) {
-        const ids = [...placed].filter(([id, sl]) => sl.session === from && !fixedIds.has(id)).map(([id]) => id);
+        const ids = [...placed].filter(([id, sl]) => sl.session === from && !fixedIds.has(id) && byId.get(id)!.stage !== 'final').map(([id]) => id);
         for (const to of [...order].reverse()) {
           if (to === from) continue;
           for (const id of ids) {
@@ -454,6 +491,7 @@ export function sessionSchedule(t: Tournament, fixtures: TournamentFixture[], o:
     // Close the gaps: pull each match as early as it can go in its own session.
     for (const [id] of [...placed].sort(([, a], [, b]) => a.date.localeCompare(b.date) || a.start - b.start)) {
       const cur = placed.get(id)!;
+      if (o.finalsOnLastDay && byId.get(id)!.stage === 'final') continue; // finals stay at the end of the day
       const slot = earliest(id, cur.session, cur.start);
       if (slot) {
         placed.set(id, slot);
