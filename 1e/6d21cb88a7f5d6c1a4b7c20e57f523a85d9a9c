@@ -1,0 +1,21 @@
+src/components/tournamentViews/OrderOfPlay.tsx
+  s_817f7292661c84::t_e9ea10f349ed23 2,20-21,62-76,79,88-102,131-133,163-199,268-297
+src/components/tournamentAdmin/SchedulePanel.tsx
+  s_817f7292661c84::t_5aa824b425a89f 367-368,373-385,395-414
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "1e6d21cb88a7f5d6c1a4b7c20e57f523a85d9a9c",
+  "prompts": {},
+  "sessions": {
+    "s_817f7292661c84": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "74f2b191-ef87-4df8-b61c-05c66d09126e",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Somesh Saraf <somesh.saraf@gmail.com>"
+    }
+  }
+}
