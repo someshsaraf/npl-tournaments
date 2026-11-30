@@ -343,6 +343,24 @@ export function setPoolCount(cat: TournamentCategory, count: number): Tournament
   return { ...cat, pools: [...named, ...cat.pools.filter((p) => p.listOnly)] };
 }
 
+/**
+ * Redraw a category's pools: shuffle every entry and deal them out in turn,
+ * so pool sizes differ by at most one. Pool ids and names are kept (fixtures
+ * then need regenerating). `random` is injectable for tests.
+ */
+export function redrawPools(cat: TournamentCategory, random: () => number = Math.random): TournamentCategory {
+  const real = cat.pools.filter((p) => !p.listOnly);
+  if (real.length < 2) return cat;
+  const entries = real.flatMap((p) => p.entries);
+  for (let i = entries.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [entries[i], entries[j]] = [entries[j], entries[i]];
+  }
+  const pools = real.map((p) => ({ ...p, entries: [] as TournamentEntry[] }));
+  entries.forEach((e, i) => pools[i % pools.length].entries.push(e));
+  return { ...cat, pools: [...pools, ...cat.pools.filter((p) => p.listOnly)] };
+}
+
 /** Number of real (non list-only) pools; a category with none yet counts as one. */
 export function poolCount(cat: TournamentCategory): number {
   return Math.max(1, cat.pools.filter((p) => !p.listOnly).length);

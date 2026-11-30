@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Pencil, Users, X } from 'lucide-react';
+import { Pencil, Shuffle, Users, X } from 'lucide-react';
 import {
   ENTRY_SIZE,
   categoryLabel,
@@ -10,9 +10,9 @@ import {
   type TournamentEntry,
   type TournamentPool
 } from '../../data/tournament';
-import { buildEntry, newId, resolvedKnockoutStart } from '../../utils/tournament';
+import { buildEntry, newId, redrawPools, resolvedKnockoutStart } from '../../utils/tournament';
 import { isRegistrationKey, normalizeName, type RosterPlayer } from '../../data/registration';
-import { Btn, Notice, Panel, inputCls } from './ui';
+import { Btn, ConfirmBtn, Notice, Panel, inputCls } from './ui';
 
 /** buildEntry's hard cap on team size. */
 const TEAM_HARD_MAX = 8;
@@ -284,6 +284,18 @@ function PoolsEditor({
         <Notice tone="warn">
           Teams will be formed by chit draw. After the draw, add each team here with its name and players.
         </Notice>
+      ) : null}
+
+      {many && n >= 2 ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <ConfirmBtn small onConfirm={() => onChange(redrawPools(cat))} confirmLabel={`Shuffle all ${n} into ${pools.length} pools?`}>
+            <Shuffle className="size-3.5" aria-hidden /> Redraw pools
+          </ConfirmBtn>
+          <span className="text-[11px] text-slate-500">
+            Random draw — every {NOUN[cat.format][0]} is shuffled and dealt evenly into the {pools.length} pools. You can still move
+            anyone by hand afterwards.
+          </span>
+        </div>
       ) : null}
 
       <div className={many ? 'grid gap-4 lg:grid-cols-2' : ''}>
