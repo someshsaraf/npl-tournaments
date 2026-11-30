@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import {
   STAGE_LABEL,
@@ -10,7 +10,6 @@ import {
   type TournamentFixture
 } from '../../data/tournament';
 import {
-  autoSchedule,
   compareFixtureTime,
   fixtureStageLabel,
   generateCategoryFixtures,
@@ -21,6 +20,43 @@ import {
   type TournamentContext
 } from '../../utils/tournament';
 import { Btn, CommitInput, ConfirmBtn, FieldLabel, Notice, Panel, inputBaseCls, inputCls } from './ui';
+import { defaultSessionsText, parseSessions, sessionSchedule, type SessionScheduleOptions } from '../../utils/sessionSchedule';
+import { useRegistrations } from '../../hooks/useRegistrations';
+import { isRegistrationKey } from '../../data/registration';
+
+/** Timetable settings shared by Generate and "Plan times". */
+interface PlanSettings {
+  sessions: string;
+  courts: string;
+  adult: string;
+  kids: string;
+  set: string;
+  gap: string;
+  rest: string;
+  perSession: string;
+  kidsWeekendEvenings: boolean;
+  finalsLastDay: boolean;
+}
+
+function planOptions(p: PlanSettings): Omit<SessionScheduleOptions, 'fixed'> {
+  const num = (v: string, label: string, min = 0) => {
+    const n = Number(v);
+    if (!Number.isFinite(n) || n < min) throw new Error(`${label} must be a number (at least ${min}).`);
+    return Math.round(n);
+  };
+  return {
+    sessions: parseSessions(p.sessions),
+    courts: p.courts.split(','),
+    adultMinutes: num(p.adult, 'Adult match minutes', 5),
+    kidsMinutes: num(p.kids, 'Kids match minutes', 5),
+    setMinutes: num(p.set, 'Full-set minutes', 5),
+    gapMinutes: num(p.gap, 'Changeover minutes'),
+    restMinutes: num(p.rest, 'Rest minutes'),
+    maxPerSession: num(p.perSession, 'Matches per session', 1),
+    kidsWeekendEveningsOnly: p.kidsWeekendEvenings,
+    finalsOnLastDay: p.finalsLastDay
+  };
+}
 
 const STAGES: FixtureStage[] = ['pool', 'quarterfinal', 'semifinal', 'final'];
 
@@ -35,15 +71,77 @@ export function SchedulePanel({
   onChange: (next: Tournament) => void;
 }) {
   const [error, setError] = useState<string | null>(null);
+  const [planMsg, setPlanMsg] = useState<{ tone: 'ok' | 'warn'; text: string } | null>(null);
+  const registrations = useRegistrations();
+  const matchDays = isRegistrationKey(t.sport) ? (registrations.all[t.sport]?.weekends.flat() ?? []) : [];
+  const daysKey = matchDays.join(',');
+  const [plan, setPlan] = useState<PlanSettings>(() => ({
+    sessions: defaultSessionsText(matchDays),
+    courts: '1',
+    adult: '30',
+    kids: '20',
+    set: '60',
+    gap: '5',
+    rest: '30',
+    perSession: '2',
+    kidsWeekendEvenings: true,
+    finalsLastDay: true
+  }));
+  // The tournament's dates load after the page opens: fill the sessions from them
+  // (unless the admin has already typed their own).
+  const sessionsEdited = useRef(false);
+  useEffect(() => {
+    if (registrations.loading || sessionsEdited.current || !daysKey) return;
+    setPlan((p) => ({ ...p, sessions: defaultSessionsText(daysKey.split(',')) }));
+  }, [daysKey, registrations.loading]);
+  const updatePlan = (next: PlanSettings) => {
+    if (next.sessions !== plan.sessions) sessionsEdited.current = true;
+    setPlan(next);
+  };
+
+  /** Put date/time/court on `todo`, around the matches in `keep` that already have times. */
+  const lay = (base: Tournament, todo: TournamentFixture[], keep: TournamentFixture[]) => {
+    const result = sessionSchedule(base, todo, { ...planOptions(plan), fixed: keep.filter((f) => f.date && f.time) });
+    const real = todo.filter((f) => !isByeFixture(f)).length;
+    setPlanMsg(
+      result.unplaced.length
+        ? {
+            tone: 'warn',
+            text: `Timed ${result.placed} of ${real} matches. ${result.unplaced.length} don't fit these sessions with the rest rules — they're left without a date/time (add a session, a court, or loosen the rules and plan again).`
+          }
+        : { tone: 'ok', text: `All ${real} matches have a date, time and court.` }
+    );
+    return result.fixtures;
+  };
 
   const regenerate = (cats: TournamentCategory[]) => {
     try {
       const ids = new Set(cats.map((c) => c.id));
       const fresh = cats.flatMap((c) => generateCategoryFixtures(c));
-      onChange({ ...t, fixtures: [...t.fixtures.filter((f) => !ids.has(f.categoryId)), ...fresh] });
+      const others = t.fixtures.filter((f) => !ids.has(f.categoryId));
+      let timed = fresh;
+      try {
+        timed = lay({ ...t, fixtures: [...others, ...fresh] }, fresh, others);
+      } catch (err) {
+        // Still create the matches; they just wait for times.
+        setPlanMsg({ tone: 'warn', text: `Matches created without times: ${err instanceof Error ? err.message : 'check the timetable settings'}` });
+      }
+      onChange({ ...t, fixtures: [...others, ...timed] });
       setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not generate fixtures.');
+    }
+  };
+
+  const replan = (onlyUntimed: boolean) => {
+    try {
+      const todo = t.fixtures.filter((f) => !onlyUntimed || !f.date || !f.time);
+      const keep = t.fixtures.filter((f) => !todo.includes(f));
+      const timed = new Map(lay(t, todo, keep).map((f) => [f.id, f]));
+      onChange({ ...t, fixtures: t.fixtures.map((f) => timed.get(f.id) ?? f) });
+      setError(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not plan the times.');
     }
   };
 
@@ -56,7 +154,7 @@ export function SchedulePanel({
     <div className="space-y-6">
       <Panel
         title="Generate fixtures"
-        subtitle="Round robin inside every pool, then knockout rounds fed by pool finishers. Regenerating a category replaces its fixtures (dates/times included)."
+        subtitle="Round robin inside every pool, then knockout rounds fed by pool finishers. Matches get a date, time and court straight away from the timetable settings below (other categories keep their times). Regenerating a category replaces its fixtures."
         actions={
           drawn.length > 1 ? (
             <ConfirmBtn
@@ -106,9 +204,10 @@ export function SchedulePanel({
           </div>
         )}
         {error ? <Notice tone="error">{error}</Notice> : null}
+        {planMsg ? <Notice tone={planMsg.tone === 'ok' ? 'ok' : 'warn'}>{planMsg.text}</Notice> : null}
       </Panel>
 
-      {t.fixtures.length > 0 ? <AutoSchedulePanel t={t} onChange={onChange} /> : null}
+      <TimetablePanel plan={plan} setPlan={updatePlan} hasFixtures={t.fixtures.length > 0} onReplan={replan} />
 
       {t.categories.map((c) => (
         <CategoryFixtures key={c.id} t={t} ctx={ctx} cat={c} onChange={onChange} setFixture={setFixture} />
@@ -117,98 +216,71 @@ export function SchedulePanel({
   );
 }
 
-function AutoSchedulePanel({ t, onChange }: { t: Tournament; onChange: (next: Tournament) => void }) {
-  const [date, setDate] = useState('');
-  const [startTime, setStartTime] = useState('07:00');
-  const [endTime, setEndTime] = useState('10:00');
-  const [slot, setSlot] = useState('30');
-  const [courts, setCourts] = useState('1, 2');
-  const [scope, setScope] = useState('all');
-  const [onlyUnscheduled, setOnlyUnscheduled] = useState(true);
-  const [msg, setMsg] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
-
-  const run = () => {
-    const inScope = (f: TournamentFixture) =>
-      (scope === 'all' || f.categoryId === scope || f.stage === scope) && (!onlyUnscheduled || !f.date || !f.time);
-    try {
-      const subset = t.fixtures.filter(inScope);
-      const placed = autoSchedule(subset, {
-        date,
-        startTime,
-        endTime,
-        slotMinutes: Number(slot),
-        courts: courts.split(',')
-      });
-      const byId = new Map(placed.map((f) => [f.id, f]));
-      onChange({ ...t, fixtures: t.fixtures.map((f) => byId.get(f.id) ?? f) });
-      setMsg({ tone: 'ok', text: `Scheduled ${placed.filter((f) => !isByeFixture(f)).length} matches.` });
-    } catch (err) {
-      setMsg({ tone: 'error', text: err instanceof Error ? err.message : 'Could not schedule.' });
-    }
-  };
-
+function TimetablePanel({
+  plan,
+  setPlan,
+  hasFixtures,
+  onReplan
+}: {
+  plan: PlanSettings;
+  setPlan: (p: PlanSettings) => void;
+  hasFixtures: boolean;
+  onReplan: (onlyUntimed: boolean) => void;
+}) {
+  const set = (patch: Partial<PlanSettings>) => setPlan({ ...plan, ...patch });
+  const numField = (key: keyof PlanSettings, label: string) => (
+    <label className="block">
+      <FieldLabel>{label}</FieldLabel>
+      <input type="number" min={0} step={5} value={plan[key] as string} onChange={(e) => set({ [key]: e.target.value })} className={inputCls} />
+    </label>
+  );
   return (
     <Panel
-      title="Auto-schedule"
-      subtitle="Fills the courts slot by slot from the start date, rolling to the next day after the day's end time. Nobody is double-booked, and each knockout round starts after the previous one."
+      title="Timetable"
+      subtitle="Used when fixtures are generated and by Plan times. Nobody plays back to back: every player (across singles, doubles and combination) gets the rest below between matches. Knockouts come after the pools."
     >
-      <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
         <label className="block">
-          <FieldLabel>First day</FieldLabel>
-          <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={inputCls} />
-        </label>
-        <label className="block">
-          <FieldLabel>Day starts</FieldLabel>
-          <input type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} className={inputCls} />
-        </label>
-        <label className="block">
-          <FieldLabel>Day ends</FieldLabel>
-          <input type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)} className={inputCls} />
-        </label>
-        <label className="block">
-          <FieldLabel>Minutes / match</FieldLabel>
-          <input type="number" min={5} step={5} value={slot} onChange={(e) => setSlot(e.target.value)} className={inputCls} />
-        </label>
-        <label className="block">
-          <FieldLabel>Courts (comma)</FieldLabel>
-          <input value={courts} onChange={(e) => setCourts(e.target.value)} className={inputCls} placeholder="1, 2" />
-        </label>
-        <label className="block">
-          <FieldLabel>Which matches</FieldLabel>
-          <select value={scope} onChange={(e) => setScope(e.target.value)} className={inputCls}>
-            <option value="all">All categories</option>
-            <optgroup label="Category">
-              {t.categories.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {categoryLabel(c)}
-                </option>
-              ))}
-            </optgroup>
-            <optgroup label="Stage">
-              {STAGES.map((s) => (
-                <option key={s} value={s}>
-                  All {STAGE_LABEL[s]}s
-                </option>
-              ))}
-            </optgroup>
-          </select>
-        </label>
-      </div>
-      <div className="flex flex-wrap items-center gap-4">
-        <label className="inline-flex items-center gap-2 text-xs text-slate-300">
-          <input
-            type="checkbox"
-            checked={onlyUnscheduled}
-            onChange={(e) => setOnlyUnscheduled(e.target.checked)}
-            className="accent-lime-400"
+          <FieldLabel>Sessions (one per line: date start-end)</FieldLabel>
+          <textarea
+            value={plan.sessions}
+            onChange={(e) => set({ sessions: e.target.value })}
+            rows={10}
+            spellCheck={false}
+            className={`${inputCls} font-mono text-xs`}
+            placeholder={'2026-12-05 06:30-09:30\n2026-12-05 17:00-21:30'}
           />
-          Only matches without a date/time
         </label>
-        <Btn tone="primary" onClick={run}>
-          Auto-schedule
-        </Btn>
-        {msg ? <span className={`text-xs ${msg.tone === 'ok' ? 'text-emerald-300' : 'text-red-300'}`}>{msg.text}</span> : null}
+        <div className="grid gap-3 grid-cols-2 sm:grid-cols-3 content-start">
+          {numField('adult', 'Adult match (min)')}
+          {numField('kids', 'Kids match (min)')}
+          {numField('set', 'Full-set match (min)')}
+          {numField('gap', 'Changeover (min)')}
+          {numField('rest', 'Rest between a player\'s matches (min)')}
+          {numField('perSession', 'Max matches per player per session')}
+          <label className="block col-span-2 sm:col-span-3">
+            <FieldLabel>Courts (comma)</FieldLabel>
+            <input value={plan.courts} onChange={(e) => set({ courts: e.target.value })} className={inputCls} placeholder="1" />
+          </label>
+          <label className="col-span-2 sm:col-span-3 inline-flex items-center gap-2 text-xs text-slate-300">
+            <input type="checkbox" checked={plan.kidsWeekendEvenings} onChange={(e) => set({ kidsWeekendEvenings: e.target.checked })} className="accent-lime-400" />
+            Kids matches only in Saturday / Sunday evening sessions
+          </label>
+          <label className="col-span-2 sm:col-span-3 inline-flex items-center gap-2 text-xs text-slate-300">
+            <input type="checkbox" checked={plan.finalsLastDay} onChange={(e) => set({ finalsLastDay: e.target.checked })} className="accent-lime-400" />
+            Finals on the last day
+          </label>
+        </div>
       </div>
+      {hasFixtures ? (
+        <div className="flex flex-wrap items-center gap-2 border-t border-slate-800 pt-3">
+          <ConfirmBtn tone="primary" onConfirm={() => onReplan(false)} confirmLabel="Replace every match's date/time?">
+            Plan all times again
+          </ConfirmBtn>
+          <Btn onClick={() => onReplan(true)}>Plan only matches without a time</Btn>
+          <span className="text-[11px] text-slate-500">"Only without a time" keeps times you set by hand and fits the rest around them.</span>
+        </div>
+      ) : null}
     </Panel>
   );
 }
