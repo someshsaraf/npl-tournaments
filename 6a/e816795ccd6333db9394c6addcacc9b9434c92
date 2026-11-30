@@ -1,0 +1,19 @@
+src/components/RegistrationBanner.tsx
+  s_817f7292661c84::t_16a8ec777ebb8a 96-97,107,110-117,126,211,232,299,305,310
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "6ae816795ccd6333db9394c6addcacc9b9434c92",
+  "prompts": {},
+  "sessions": {
+    "s_817f7292661c84": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "74f2b191-ef87-4df8-b61c-05c66d09126e",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Somesh Saraf <somesh.saraf@gmail.com>"
+    }
+  }
+}
