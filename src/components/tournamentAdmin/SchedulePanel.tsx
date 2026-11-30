@@ -23,6 +23,7 @@ import {
 import { Btn, CommitInput, ConfirmBtn, FieldLabel, Notice, Panel, inputBaseCls, inputCls } from './ui';
 import { defaultSessionsText, parseSessions, parseUnavailable, sessionSchedule, type Session, type SessionScheduleOptions } from '../../utils/sessionSchedule';
 import { useRegistrations } from '../../hooks/useRegistrations';
+import { MatchOfDayPanel } from './MatchOfDayPanel';
 import { isRegistrationKey } from '../../data/registration';
 
 /** Timetable settings shared by Generate and "Plan times". */
@@ -227,6 +228,7 @@ export function SchedulePanel({
       </Panel>
 
       <TimetablePanel plan={plan} setPlan={updatePlan} hasFixtures={t.fixtures.length > 0} onReplan={replan} />
+      {t.fixtures.length > 0 ? <MatchOfDayPanel t={t} ctx={ctx} /> : null}
 
       {t.fixtures.length > 0 ? (
         <div className="inline-flex rounded-full border border-slate-700 bg-slate-900 p-1" role="tablist" aria-label="Schedule view">
@@ -305,7 +307,7 @@ function TimetablePanel({
             placeholder={'Somesh: 2026-12-04\nAnand: 2026-12-05, evening\nShyam: mornings'}
           />
           <span className="text-[11px] text-slate-500">
-            First name or full name, then a date (whole day), a date + morning/evening, or just mornings / evenings
+            First name or full name (matched on first name, so "Anand Veerasangaiah" also covers "Anand &amp; Monika"), then a date (whole day), a date + morning/evening, or just mornings / evenings
             (every one). Separate several with commas. Their singles, doubles and combination matches avoid those times.
           </span>
         </label>

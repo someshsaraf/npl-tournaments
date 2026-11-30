@@ -180,6 +180,13 @@ export function isKidsCategory(cat: Pick<TournamentCategory, 'division' | 'name'
 }
 
 const norm = (s: string) => s.trim().replace(/\s+/g, ' ').toLowerCase();
+/**
+ * One id per player across events, by first name: pairs are often entered
+ * short ("Anand & Monika") while singles carry the full name ("Anand
+ * Veerasangaiah"). First names are unique in the draw, so the rest rule and
+ * availability treat them as the same person.
+ */
+const playerId = (s: string) => norm(s).split(' ')[0];
 
 export function sessionSchedule(t: Tournament, fixtures: TournamentFixture[], o: SessionScheduleOptions): SessionScheduleResult {
   const courts = o.courts.map((c) => c.trim()).filter(Boolean);
@@ -195,7 +202,7 @@ export function sessionSchedule(t: Tournament, fixtures: TournamentFixture[], o:
     for (const p of c.pools) {
       const set = new Set<string>();
       for (const e of p.entries) {
-        const ps = new Set(e.players.map(norm));
+        const ps = new Set(e.players.map(playerId));
         entryPlayers.set(e.id, ps);
         ps.forEach((x) => set.add(x));
       }
@@ -226,13 +233,11 @@ export function sessionSchedule(t: Tournament, fixtures: TournamentFixture[], o:
     return rulesForCategory(t, cat, f.stage).format === 'set' ? o.setMinutes : o.adultMinutes;
   };
 
-  // Player (normalised) → dates they can't play. "Somesh" matches "Somesh Saraf".
+  // Player → when they can't play. "Anand Veerasangaiah", "Anand" and "Anand V" are one player (see playerId).
   const away = new Map<string, Blocked[]>();
-  const allPlayers = new Set([...entryPlayers.values()].flatMap((s) => [...s]));
   for (const u of o.unavailable ?? []) {
-    const n = norm(u.name);
-    const hits = [...allPlayers].filter((p) => p === n || (!n.includes(' ') && p.split(' ')[0] === n));
-    for (const p of hits.length ? hits : [n]) away.set(p, [...(away.get(p) ?? []), ...u.blocked]);
+    const p = playerId(u.name);
+    away.set(p, [...(away.get(p) ?? []), ...u.blocked]);
   }
 
 
