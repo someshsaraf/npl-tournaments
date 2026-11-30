@@ -16,9 +16,13 @@ import {
   poolStandings,
   resolveSide,
   resolvedKnockoutStart,
+  resultFor,
+  winnerSideOf,
   type FixtureStatus,
+  type StandingRow,
   type TournamentContext
 } from '../../utils/tournament';
+import { PlayerLink } from './PlayerCard';
 import { describeTennisRules } from '../../utils/tennisScoring';
 import { FixtureCard } from './FixtureCard';
 
@@ -178,7 +182,7 @@ export function TournamentPlayersView({ ctx }: { ctx: TournamentContext }) {
               <li key={e.id} className="flex items-baseline gap-3 px-4 py-2">
                 <span className="w-5 shrink-0 text-right text-xs font-bold tabular-nums text-slate-400">{i + 1}</span>
                 <span className="min-w-0">
-                  <span className="block text-sm font-bold text-ink">{e.name}</span>
+                  <PlayerLink name={e.name} players={e.players} className="block text-sm font-bold text-ink" />
                   {c.format === 'team' && e.players.length ? (
                     <span className="block text-xs text-slate-500">{e.players.join(', ')}</span>
                   ) : null}
@@ -192,6 +196,48 @@ export function TournamentPlayersView({ ctx }: { ctx: TournamentContext }) {
   );
 }
 
+/**
+ * Where each entry stands in its pool, worked out from points so far and the
+ * matches still to play: through (can't drop out of the qualifying places),
+ * out (can't reach them), or still in it.
+ */
+function poolOutlook(ctx: TournamentContext, poolId: string, rows: StandingRow[], places: number) {
+  const ppw = ctx.tournament.pointsPerWin;
+  const left = new Map(rows.map((r) => [r.entry.id, 0]));
+  for (const f of ctx.tournament.fixtures) {
+    if (f.stage !== 'pool' || f.poolId !== poolId || resultFor(ctx, f.id)) continue;
+    for (const sd of [f.sideA, f.sideB]) if (sd.kind === 'entry' && left.has(sd.entryId)) left.set(sd.entryId, left.get(sd.entryId)! + 1);
+  }
+  const max = (r: StandingRow) => r.points + (left.get(r.entry.id) ?? 0) * ppw;
+  const complete = [...left.values()].every((n) => n === 0);
+  const out = new Map<string, 'through' | 'out' | null>();
+  rows.forEach((r, i) => {
+    if (complete) return out.set(r.entry.id, i < places ? 'through' : 'out');
+    const others = rows.filter((o) => o !== r);
+    if (others.filter((o) => max(o) >= r.points).length < places) out.set(r.entry.id, 'through');
+    else if (others.filter((o) => o.points > max(r)).length >= places) out.set(r.entry.id, 'out');
+    else out.set(r.entry.id, null);
+  });
+  return { status: out, left };
+}
+
+/** An entry's pool results in time order: true = won. */
+function poolForm(ctx: TournamentContext, poolId: string, entryId: string, entryName: string): boolean[] {
+  return ctx.tournament.fixtures
+    .filter((f) => f.stage === 'pool' && f.poolId === poolId)
+    .sort(compareFixtureTime)
+    .flatMap((f) => {
+      const res = resultFor(ctx, f.id);
+      if (!res || f.sideA.kind !== 'entry' || f.sideB.kind !== 'entry') return [];
+      const onA = f.sideA.entryId === entryId;
+      if (!onA && f.sideB.entryId !== entryId) return [];
+      const other = resolveSide(ctx, onA ? f.sideB : f.sideA).label;
+      const w = onA ? winnerSideOf(res, entryName, other) : winnerSideOf(res, other, entryName);
+      return [w === 1];
+    });
+}
+
+/** Live pool tables: update the moment a score is saved, with who's through and who's out. */
 export function TournamentPoolsView({ ctx, live }: { ctx: TournamentContext; live: MatchState | null }) {
   // Entry lists (e.g. "Finalists") aren't pools — no table for them.
   const cats = ctx.tournament.categories
@@ -202,14 +248,38 @@ export function TournamentPoolsView({ ctx, live }: { ctx: TournamentContext; liv
   if (!cat) {
     return <Empty text="No pool stage in this tournament." />;
   }
+  const decides = resolvedKnockoutStart(cat) === 'none';
+  const places = decides ? 1 : cat.qualifiersPerPool;
+  const liveFixture = live ? ctx.fixturesById.get(live.currentMatchId ?? '') : undefined;
+  const liveIds = new Set(
+    liveFixture && fixtureStatus(ctx, liveFixture, live) === 'live'
+      ? [liveFixture.sideA, liveFixture.sideB].flatMap((sd) => (sd.kind === 'entry' ? [sd.entryId] : []))
+      : []
+  );
   return (
     <div className="space-y-4">
       <CategoryPicker categories={cats} value={cat.id} onChange={setCategory} allowAll={false} />
       <p className="text-xs text-slate-500">
         {ctx.tournament.pointsPerWin} points per win. Ties broken on game difference, then games won, then
-        head-to-head. Top {cat.qualifiersPerPool === 1 ? 'finisher' : `${cat.qualifiersPerPool} finishers`} of
-        each pool advance.
+        head-to-head.{' '}
+        {decides
+          ? 'Top of the table is the champion.'
+          : `Top ${places === 1 ? 'finisher' : `${places} finishers`} of each pool advance.`}{' '}
+        Tables update as soon as a score is saved.
       </p>
+      <div className="flex flex-wrap gap-3 text-[11px] font-semibold text-slate-500">
+        <span className="inline-flex items-center gap-1.5">
+          <span className="rounded bg-emerald-600 px-1.5 py-0.5 text-[9px] font-black text-white">{decides ? 'WIN' : 'Q'}</span>
+          {decides ? 'Champion' : 'Through'} — can't be caught
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="rounded bg-slate-300 px-1.5 py-0.5 text-[9px] font-black text-slate-700">OUT</span>
+          Can't reach the top {places === 1 ? 'spot' : `${places}`}
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="npl-glow-pulse size-2 rounded-full bg-rose-500" aria-hidden /> On court now
+        </span>
+      </div>
       <div className="grid gap-4 lg:grid-cols-2">
         {cat.pools.map((pool) => {
           const rows = poolStandings(ctx, pool.id);
@@ -217,11 +287,18 @@ export function TournamentPoolsView({ ctx, live }: { ctx: TournamentContext; liv
           const matches = ctx.tournament.fixtures
             .filter((f) => f.stage === 'pool' && f.poolId === pool.id)
             .sort(compareFixtureTime);
+          const { status, left } = poolOutlook(ctx, pool.id, rows, places);
+          const liveHere = matches.some((m) => fixtureStatus(ctx, m, live) === 'live');
           return (
-            <section key={pool.id} className="rounded-2xl border border-line bg-white overflow-hidden">
+            <section key={pool.id} className={`rounded-2xl border bg-white overflow-hidden ${liveHere ? 'border-rose-300 ring-2 ring-rose-100' : 'border-line'}`}>
               <header className="flex items-center justify-between gap-2 px-4 py-3 bg-gradient-to-r from-emerald-700 to-emerald-600 text-white">
                 <h3 className="portal-display text-2xl tracking-wide leading-none">{pool.name}</h3>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-100">
+                <span className="inline-flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-emerald-100">
+                  {liveHere ? (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-rose-500 px-2 py-0.5 text-white">
+                      <span className="npl-glow-pulse size-1.5 rounded-full bg-white" aria-hidden /> Live
+                    </span>
+                  ) : null}
                   {complete ? 'Complete' : `${matches.filter((m) => fixtureStatus(ctx, m, live) === 'completed').length}/${matches.length} played`}
                 </span>
               </header>
@@ -234,23 +311,38 @@ export function TournamentPoolsView({ ctx, live }: { ctx: TournamentContext; liv
                       <th className="font-bold px-2 py-2 w-8">W</th>
                       <th className="font-bold px-2 py-2 w-8">L</th>
                       <th className="font-bold px-2 py-2 w-12" title="Games won–lost">Games</th>
+                      <th className="font-bold px-2 py-2 hidden sm:table-cell">Form</th>
                       <th className="font-bold px-3 py-2 w-10">Pts</th>
                     </tr>
                   </thead>
                   <tbody>
                     {rows.map((r, i) => {
-                      const qualifies = i < cat.qualifiersPerPool && r.played > 0;
+                      const st = status.get(r.entry.id);
+                      const inPlaces = i < places && r.played > 0;
+                      const form = poolForm(ctx, pool.id, r.entry.id, r.entry.name);
                       return (
-                        <tr key={r.entry.id} className={`border-b border-line/60 last:border-0 ${qualifies ? 'bg-lime-50' : ''}`}>
+                        <tr
+                          key={r.entry.id}
+                          className={`border-b border-line/60 last:border-0 transition-colors ${
+                            st === 'through' ? 'bg-emerald-50' : st === 'out' ? 'bg-slate-50/80 text-slate-400' : inPlaces ? 'bg-lime-50' : ''
+                          }`}
+                        >
                           <td className="px-4 py-2">
                             <div className="flex items-center gap-2 min-w-0">
-                              <span className={`tabular-nums text-xs w-4 ${qualifies ? 'text-emerald-700 font-black' : 'text-slate-400'}`}>
-                                {i + 1}
-                              </span>
-                              <span className="truncate font-semibold text-ink">{r.entry.name}</span>
+                              <span className={`tabular-nums text-xs w-4 ${inPlaces ? 'text-emerald-700 font-black' : 'text-slate-400'}`}>{i + 1}</span>
+                              <PlayerLink name={r.entry.name} players={r.entry.players} className={`truncate font-semibold ${st === 'out' ? 'text-slate-400' : 'text-ink'}`} />
+                              {liveIds.has(r.entry.id) ? <span className="npl-glow-pulse size-2 shrink-0 rounded-full bg-rose-500" aria-label="On court now" /> : null}
+                              {st === 'through' ? (
+                                <span className="shrink-0 rounded bg-emerald-600 px-1.5 py-0.5 text-[9px] font-black text-white">{decides ? 'WIN' : 'Q'}</span>
+                              ) : st === 'out' ? (
+                                <span className="shrink-0 rounded bg-slate-300 px-1.5 py-0.5 text-[9px] font-black text-slate-700">OUT</span>
+                              ) : null}
                             </div>
                             {cat.format === 'team' && r.entry.players.length > 0 ? (
                               <p className="pl-6 text-[11px] text-slate-500 truncate">{r.entry.players.join(', ')}</p>
+                            ) : null}
+                            {!complete && (left.get(r.entry.id) ?? 0) > 0 ? (
+                              <p className="pl-6 text-[10px] text-slate-400">{left.get(r.entry.id)} to play</p>
                             ) : null}
                           </td>
                           <td className="text-center tabular-nums text-slate-600">{r.played}</td>
@@ -258,6 +350,18 @@ export function TournamentPoolsView({ ctx, live }: { ctx: TournamentContext; liv
                           <td className="text-center tabular-nums text-slate-600">{r.lost}</td>
                           <td className="text-center tabular-nums text-slate-600">
                             {r.gamesFor}–{r.gamesAgainst}
+                          </td>
+                          <td className="px-2 hidden sm:table-cell">
+                            <div className="flex justify-center gap-0.5">
+                              {form.slice(-5).map((w, j) => (
+                                <span
+                                  key={j}
+                                  className={`grid size-4 place-items-center rounded-sm text-[8px] font-black text-white ${w ? 'bg-emerald-600' : 'bg-rose-400'}`}
+                                >
+                                  {w ? 'W' : 'L'}
+                                </span>
+                              ))}
+                            </div>
                           </td>
                           <td className="text-center tabular-nums font-black text-ink px-3">{r.points}</td>
                         </tr>

@@ -8,6 +8,7 @@ import {
   ChevronRight,
   ClipboardPen,
   GitBranch,
+  ListOrdered,
   Monitor,
   Radio,
   ScrollText,
@@ -27,8 +28,12 @@ import { shownBallot, usePredictions } from '../hooks/usePredictions';
 import {
   TournamentBracketView,
   TournamentPlayersView,
+  TournamentPoolsView,
   TournamentRulesView
 } from '../components/tournamentViews/TournamentViews';
+import { PlayerCardProvider } from '../components/tournamentViews/PlayerCard';
+import { MatchOfDayCard } from '../components/tournamentViews/MatchOfDayCard';
+import { matchOfDayShown, useMatchOfDay } from '../data/matchOfDay';
 import { usePublishedTournament } from '../components/tournamentViews/useTournament';
 import type { Sport } from '../data/tournamentData';
 import { sportCardBySport, sportSlug } from '../data/sports';
@@ -37,7 +42,7 @@ import { RegisteredPlayers, RegistrationBanner } from '../components/Registratio
 import { useRegisteredCount } from '../hooks/useRegisteredCount';
 import { usePastWinners } from '../hooks/usePastWinners';
 import { isMatchOnCourt } from '../hooks/useSportLiveMatch';
-import { compareFixtureTime, formatFixtureDate, isByeFixture } from '../utils/tournament';
+import { compareFixtureTime, formatFixtureDate, isByeFixture, isPoolComplete, resultFor } from '../utils/tournament';
 import { registrationOpen } from '../data/registration';
 
 /** Extra sport-specific sections (e.g. Badminton's Results and Stats). */
@@ -101,6 +106,7 @@ export default function TournamentHubPage({ sport, extraTabs = [] }: { sport: Sp
   const predictions = usePredictions(sport);
   const champions = usePastWinners(sport).winners.filter((w) => w.winner);
   const published = !!tournament && !!ctx;
+  const motd = useMatchOfDay(sport);
 
   const dateRange = useMemo(() => {
     const dates = (tournament?.fixtures ?? []).map((f) => f.date).filter(Boolean).sort();
@@ -124,6 +130,14 @@ export default function TournamentHubPage({ sport, extraTabs = [] }: { sport: Sp
   const predictionsOpen = predictions.ballot.some((c) => predictions.open.has(c.id));
   const predictionCount = Object.values(predictions.tallies).reduce((n, c) => n + Object.values(c).reduce((a, b) => a + b, 0), 0);
   const year = tournament?.year ?? new Date().getFullYear();
+  // Pool tables tile: how far the group stage has got.
+  const poolIds = (tournament?.categories ?? []).flatMap((c) => c.pools.filter((p) => !p.listOnly && p.entries.length > 1).map((p) => p.id));
+  const hasPools = published && poolIds.length > 0;
+  const poolMatches = fixtures.filter((f) => f.stage === 'pool');
+  const poolPlayed = ctx ? poolMatches.filter((f) => resultFor(ctx, f.id)).length : 0;
+  const poolsDone = !!ctx && poolIds.every((id) => isPoolComplete(ctx, id));
+  const poolsLive = onCourt && !!live && poolMatches.some((f) => f.id === live.currentMatchId);
+  const poolDetail = poolsDone ? 'Group stage complete' : poolPlayed ? `Live standings · ${poolPlayed}/${poolMatches.length} played` : 'Live standings';
 
   const sections: Section[] = [
     ...(registration && registrationOpen(registration)
@@ -187,7 +201,17 @@ export default function TournamentHubPage({ sport, extraTabs = [] }: { sport: Sp
       detail: next ? `Next: ${formatFixtureDate(next.date)}, ${clock12(next.time)}` : published ? `${fixtures.length} matches` : 'Coming soon',
       icon: CalendarDays,
       tone: 'sky',
-      render: () => (ctx ? <OrderOfPlay ctx={ctx} live={live} /> : <ComingSoon loaded={loaded} />)
+      render: () => (ctx ? <OrderOfPlay ctx={ctx} live={live} featuredId={motd?.fixtureId} /> : <ComingSoon loaded={loaded} />)
+    },
+    {
+      key: 'standings',
+      title: 'Pool tables',
+      detail: poolDetail,
+      icon: ListOrdered,
+      tone: 'lime',
+      badge: poolsLive ? 'Live' : undefined,
+      hidden: !hasPools,
+      render: () => (ctx ? <TournamentPoolsView ctx={ctx} live={live} /> : <ComingSoon loaded={loaded} />)
     },
     {
       key: 'live',
@@ -235,6 +259,7 @@ export default function TournamentHubPage({ sport, extraTabs = [] }: { sport: Sp
   // ── Sub-page ────────────────────────────────────────────────────────────
   if (sectionKey) {
     return (
+      <PlayerCardProvider ctx={ctx} live={live}>
       <div className="relative space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Link
@@ -269,11 +294,13 @@ export default function TournamentHubPage({ sport, extraTabs = [] }: { sport: Sp
           </p>
         )}
       </div>
+      </PlayerCardProvider>
     );
   }
 
   // ── Landing ─────────────────────────────────────────────────────────────
   return (
+    <PlayerCardProvider ctx={ctx} live={live}>
     <div className="relative space-y-6">
       <Reveal className="relative z-10">
         <SportHero
@@ -300,6 +327,12 @@ export default function TournamentHubPage({ sport, extraTabs = [] }: { sport: Sp
         </Reveal>
       ) : null}
 
+      {ctx && motd && matchOfDayShown(ctx, motd) ? (
+        <Reveal delayMs={70} className="relative z-10">
+          <MatchOfDayCard ctx={ctx} live={live} motd={motd} scheduleHref={`/${slug}/schedule`} />
+        </Reveal>
+      ) : null}
+
       <Reveal delayMs={80} className="relative z-10">
         <nav aria-label={`${card.label} sections`} className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
           {sections
@@ -314,6 +347,7 @@ export default function TournamentHubPage({ sport, extraTabs = [] }: { sport: Sp
         <PhotoStrip images={card.galleryImages} slug={slug} />
       </Reveal>
     </div>
+    </PlayerCardProvider>
   );
 }
 

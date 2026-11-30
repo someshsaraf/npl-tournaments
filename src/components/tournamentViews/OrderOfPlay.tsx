@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { CalendarDays, Check, Clock, MapPin, Moon, Sun, Trophy, User, X } from 'lucide-react';
+import { CalendarDays, CalendarPlus, Check, Clock, MapPin, Moon, Star, Sun, Trophy, User, X } from 'lucide-react';
 import type { MatchState } from '../../data/tournamentData';
 import { categoryLabel, type TournamentFixture } from '../../data/tournament';
 import {
@@ -11,6 +11,9 @@ import {
   type TournamentContext
 } from '../../utils/tournament';
 import { fixtureScore } from './fixtureScore';
+import { PlayerLink } from './PlayerCard';
+import { allPlayers, calendarEvents, playerKey as key, playersIn } from './players';
+import { downloadIcs } from '../../utils/calendar';
 
 /**
  * Residents' schedule as an "Order of Play", the way the big tournaments
@@ -59,22 +62,7 @@ const initials = (name: string) =>
 const AVATAR = ['bg-emerald-600', 'bg-sky-600', 'bg-amber-500', 'bg-rose-500', 'bg-violet-600', 'bg-teal-600', 'bg-orange-500', 'bg-indigo-600'];
 const avatarColour = (name: string) => AVATAR[[...name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % AVATAR.length];
 
-const key = (name: string) => name.trim().replace(/\s+/g, ' ').toLowerCase();
-
-/** Everyone in the draw, A–Z. */
-function allPlayers(ctx: TournamentContext): string[] {
-  const names = new Map<string, string>();
-  for (const c of ctx.tournament.categories)
-    for (const p of c.pools) for (const e of p.entries) for (const n of e.players) if (n.trim()) names.set(key(n), n.trim());
-  return [...names.values()].sort((a, b) => a.localeCompare(b));
-}
-
-/** Players on a match — once a knockout side is decided, its players count too. */
-function playersIn(ctx: TournamentContext, f: TournamentFixture): string[] {
-  return [resolveSide(ctx, f.sideA).entry, resolveSide(ctx, f.sideB).entry].flatMap((e) => (e ? e.players.map(key) : []));
-}
-
-export function OrderOfPlay({ ctx, live }: { ctx: TournamentContext; live: MatchState | null }) {
+export function OrderOfPlay({ ctx, live, featuredId }: { ctx: TournamentContext; live: MatchState | null; featuredId?: string }) {
   const [category, setCategory] = useState('all');
   const [player, setPlayer] = useState('');
   const rows = useMemo<Row[]>(
@@ -129,7 +117,15 @@ export function OrderOfPlay({ ctx, live }: { ctx: TournamentContext; live: Match
   const categories = ctx.tournament.categories.filter((c) => rows.some((r) => r.f.categoryId === c.id));
   const nextUp = rows.find((r) => r.status === 'upcoming' && r.f.date === today);
   const matchRow = (r: Row) => (
-    <MatchRow key={r.f.id} ctx={ctx} row={r} live={live} order={orderOf.get(r.f.id) ?? 0} isNext={nextUp?.f.id === r.f.id} />
+    <MatchRow
+      key={r.f.id}
+      ctx={ctx}
+      row={r}
+      live={live}
+      order={orderOf.get(r.f.id) ?? 0}
+      isNext={nextUp?.f.id === r.f.id}
+      featured={featuredId === r.f.id}
+    />
   );
 
   if (rows.length === 0) {
@@ -194,7 +190,19 @@ export function OrderOfPlay({ ctx, live }: { ctx: TournamentContext; live: Match
       ) : null}
 
       {player ? (
-        <PlayerMatches name={player} days={days} render={matchRow} />
+        <PlayerMatches
+          name={player}
+          days={days}
+          render={matchRow}
+          onCalendar={() =>
+            downloadIcs(
+              calendarEvents(ctx, shown.map((r) => r.f)),
+              `${player.replace(/[^\w]+/g, '-')}-matches`,
+              `${player} · ${ctx.tournament.title}`
+            )
+          }
+          canCalendar={shown.some((r) => r.status === 'upcoming' && r.f.date && r.f.time)}
+        />
       ) : (
         <>
       {/* Day strip */}
@@ -275,17 +283,42 @@ export function OrderOfPlay({ ctx, live }: { ctx: TournamentContext; live: Match
 }
 
 /** One player's matches, every day, in time order. */
-function PlayerMatches({ name, days, render }: { name: string; days: Array<[string, Row[]]>; render: (r: Row) => React.ReactNode }) {
+function PlayerMatches({
+  name,
+  days,
+  render,
+  onCalendar,
+  canCalendar
+}: {
+  name: string;
+  days: Array<[string, Row[]]>;
+  render: (r: Row) => React.ReactNode;
+  onCalendar: () => void;
+  canCalendar: boolean;
+}) {
   const total = days.reduce((n, [, list]) => n + list.length, 0);
   return (
     <div className="space-y-4">
-      <header className="rounded-2xl bg-gradient-to-r from-slate-900 to-emerald-900 px-4 py-3 text-white">
-        <p className="text-[10px] font-black uppercase tracking-[0.2em] text-lime-300">Player schedule</p>
-        <p className="portal-display text-2xl sm:text-3xl tracking-wide leading-none">{name}</p>
-        <p className="mt-1 text-xs text-slate-200">
-          {total ? `${total} ${total === 1 ? 'match' : 'matches'}` : 'No matches yet'}
-          {total ? ' · finals and semifinals appear once they reach them' : ''}
-        </p>
+      <header className="flex flex-wrap items-end justify-between gap-3 rounded-2xl bg-gradient-to-r from-slate-900 to-emerald-900 px-4 py-3 text-white">
+        <div className="min-w-0">
+          <p className="text-[10px] font-black uppercase tracking-[0.2em] text-lime-300">Player schedule</p>
+          <p className="portal-display text-2xl sm:text-3xl tracking-wide leading-none">
+            <PlayerLink name={name} />
+          </p>
+          <p className="mt-1 text-xs text-slate-200">
+            {total ? `${total} ${total === 1 ? 'match' : 'matches'}` : 'No matches yet'}
+            {total ? ' · finals and semifinals appear once they reach them' : ''}
+          </p>
+        </div>
+        {canCalendar ? (
+          <button
+            type="button"
+            onClick={onCalendar}
+            className="inline-flex items-center gap-1.5 rounded-full bg-lime-300 px-3.5 py-2 text-xs font-black text-slate-900 hover:bg-lime-200"
+          >
+            <CalendarPlus className="size-4" aria-hidden /> Add to calendar
+          </button>
+        ) : null}
       </header>
       {days.map(([d, list]) => (
         <section key={d} className="space-y-2">
@@ -306,13 +339,15 @@ function MatchRow({
   row,
   live,
   order,
-  isNext
+  isNext,
+  featured
 }: {
   ctx: TournamentContext;
   row: Row;
   live: MatchState | null;
   order: number;
   isNext: boolean;
+  featured: boolean;
 }) {
   const { f, status } = row;
   const a = resolveSide(ctx, f.sideA);
@@ -325,7 +360,9 @@ function MatchRow({
   const isLive = status === 'live';
   const done = status === 'completed';
 
-  const side = (label: string, known: boolean, won: boolean, score: string | number) => (
+  const side = (label: string, players: string[] | undefined, won: boolean, score: string | number) => {
+    const known = !!players;
+    return (
     <div className="flex items-center gap-2.5 min-w-0">
       <span
         className={`grid size-8 shrink-0 place-items-center rounded-full text-[10px] font-black text-white ${
@@ -340,7 +377,7 @@ function MatchRow({
           won ? 'font-black text-ink' : done ? 'text-slate-400' : known ? 'font-bold text-ink' : 'italic text-slate-400'
         }`}
       >
-        {label}
+        {known ? <PlayerLink name={label} players={players} /> : label}
       </span>
       {won ? <Check className="size-4 shrink-0 text-emerald-600" aria-label="Winner" /> : null}
       {score !== '' ? (
@@ -353,12 +390,13 @@ function MatchRow({
         </span>
       ) : null}
     </div>
-  );
+    );
+  };
 
   return (
     <li
       className={`group relative flex overflow-hidden rounded-2xl border bg-white shadow-sm transition-shadow hover:shadow-md ${
-        isLive ? 'border-rose-300 ring-2 ring-rose-200' : big ? 'border-amber-300' : 'border-line'
+        isLive ? 'border-rose-300 ring-2 ring-rose-200' : featured ? 'border-violet-300 ring-2 ring-violet-200' : big ? 'border-amber-300' : 'border-line'
       }`}
     >
       {/* Time column */}
@@ -391,6 +429,11 @@ function MatchRow({
             {ROUND[f.stage]}
           </span>
           {f.court ? <span className="text-slate-400">Court {f.court}</span> : null}
+          {featured ? (
+            <span className="inline-flex items-center gap-1 rounded-full bg-violet-600 px-2 py-0.5 text-white">
+              <Star className="size-3 fill-current" aria-hidden /> Match of the day
+            </span>
+          ) : null}
           <span className="ml-auto">
             {isLive ? (
               <span className="inline-flex items-center gap-1 rounded-full bg-rose-500 px-2 py-0.5 text-white">
@@ -404,12 +447,12 @@ function MatchRow({
           </span>
         </div>
         <div className="space-y-1.5">
-          {side(a.label, !!a.entry, winner === 1, gamesA)}
+          {side(a.label, a.entry?.players, winner === 1, gamesA)}
           <div className="flex items-center gap-2 pl-10" aria-hidden>
             <span className="text-[10px] font-black uppercase tracking-widest text-slate-300">vs</span>
             <span className="h-px flex-1 bg-slate-100" />
           </div>
-          {side(b.label, !!b.entry, winner === 2, gamesB)}
+          {side(b.label, b.entry?.players, winner === 2, gamesB)}
         </div>
       </div>
     </li>
