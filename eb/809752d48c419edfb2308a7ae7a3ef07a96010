@@ -1,0 +1,28 @@
+src/components/tournament/PredictionsView.tsx
+  s_817f7292661c84::t_6ffb03a45f13c6 2,133-134,154-265,269-282
+  s_817f7292661c84::t_d44a4ea8a67048 266
+  s_817f7292661c84::t_d55b3ca320872d 267-268
+  s_817f7292661c84::t_c582e5df88bcd5 283
+src/pages/TournamentHubPage.tsx
+  s_817f7292661c84::t_6f126d5f6bcadb 61-62,174-183,201-218,221-229,306
+src/index.css
+  s_817f7292661c84::t_84daff7c8bb307 477-490,492-514,516-518,543
+  s_817f7292661c84::t_c9b8f3ec65623b 535-542
+  s_817f7292661c84::t_1fbceb2bb5a86e 491
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "eb809752d48c419edfb2308a7ae7a3ef07a96010",
+  "prompts": {},
+  "sessions": {
+    "s_817f7292661c84": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "74f2b191-ef87-4df8-b61c-05c66d09126e",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Somesh Saraf <somesh.saraf@gmail.com>"
+    }
+  }
+}
