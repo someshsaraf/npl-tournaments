@@ -1,0 +1,28 @@
+src/data/tournament.ts
+  s_817f7292661c84::t_dd54069bd5a8c4 159-164
+src/utils/tournament.ts
+  s_817f7292661c84::t_dd54069bd5a8c4 189-200,223,269-270,280
+src/utils/sessionSchedule.ts
+  s_817f7292661c84::t_075423e2faef48 18,46-47,89-105,168-180,194
+src/components/tournamentAdmin/SchedulePanel.tsx
+  s_817f7292661c84::t_a9c3467f614f36 432-434,447-583
+  s_817f7292661c84::t_8ad37ed11f5811 1,24,31-32,60-61,82-98,100,277-290
+  s_817f7292661c84::t_18bab68ab3f42f 14,78,212-238,330-388,584
+  s_817f7292661c84::t_fc1ab29aa1fd20 389-390,585-586
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "760ebd3d645d5c90538902ea66c950982e4c6f74",
+  "prompts": {},
+  "sessions": {
+    "s_817f7292661c84": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "74f2b191-ef87-4df8-b61c-05c66d09126e",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Somesh Saraf <somesh.saraf@gmail.com>"
+    }
+  }
+}
