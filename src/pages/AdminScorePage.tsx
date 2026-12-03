@@ -54,8 +54,6 @@ import { SeriesScoreStrip } from '../components/SeriesScoreStrip';
 import { TennisScoreDisplay } from '../components/TennisScoreDisplay';
 import { useMatchAnnouncer } from '../hooks/useMatchAnnouncer';
 import { useBetweenMatchAd } from '../hooks/useBetweenMatchAd';
-import { useVictoryJingle } from '../hooks/useVictoryJingle';
-import { VictoryJinglePlayer } from '../components/VictoryJinglePlayer';
 import { captureAndPersistScoreSnapshot } from '../utils/scoreSnapshot';
 
 /**
@@ -87,11 +85,7 @@ export const AdminScorePage: React.FC = () => {
   const { audioEnabled, speechSupported, enableAudio, disableAudio } = useMatchAnnouncer(match);
   const { showAd, currentAd, maybeStartAdAfterCelebration, dismissAd } =
     useBetweenMatchAd(match);
-  const { embedSrc: victoryJingleSrc, stopJingle } = useVictoryJingle({
-    seriesOver: hasSeriesWinner(match),
-    celebrationVisible: Boolean(celebration?.seriesOver),
-    matchId: match.currentMatchId
-  });
+  // No victory music on the desk — it's the admin's screen (the court screen plays it).
 
   useEffect(() => {
     const matchRef = ref(db, liveMatchPath(sport));
@@ -917,9 +911,7 @@ export const AdminScorePage: React.FC = () => {
         <BetweenMatchAd ad={currentAd} onComplete={dismissAd} allowSkip durationMs={8000} />
       )}
 
-      {victoryJingleSrc ? (
-        <VictoryJinglePlayer embedSrc={victoryJingleSrc} onClose={stopJingle} />
-      ) : null}
+
 
     </div>
   );

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { ref, set, onValue } from '../lib/realtime';
 import { db, liveMatchPath } from '../db';
@@ -41,6 +41,7 @@ import {
 } from '../utils/tennisScoring';
 import { TennisPointText } from '../components/TennisPointText';
 import { TennisBroadcastBoard } from '../components/TennisBroadcastBoard';
+import { useSportResults } from '../components/tournamentViews/useTournament';
 import { BROADCAST } from '../utils/tennisCourtTheme';
 import { goldenPointFontSize } from '../utils/tennisScoring';
 import { formatTennisGameLogLine, formatTennisGamesLabel, formatTennisStageLabel } from '../utils/tennisMatchState';
@@ -231,6 +232,18 @@ export const ScoreControl: React.FC = () => {
       matchWinner: match.matchWinner
     });
   }, [match]);
+
+  // Court empty (match stopped / cleared, or nothing loaded yet): keep the
+  // most recent result on screen instead of a blank "next match" page.
+  const results = useSportResults(routeSport);
+  const lastResult = useMemo(() => {
+    let best: (typeof results)[string] | null = null;
+    for (const r of Object.values(results)) {
+      if (r.winnerSide !== 1 && r.winnerSide !== 2) continue;
+      if (!best || String(r.completedAt) > String(best.completedAt)) best = r;
+    }
+    return best;
+  }, [results]);
 
   // A new match started from the admin Live page (or the match was reset):
   // drop the previous winner screen and show the new match at 0-0.
@@ -529,6 +542,21 @@ export const ScoreControl: React.FC = () => {
 
   if (routeSport !== 'badminton' && hasLiveData !== true) {
     // Blank while loading, so the "next match" screen doesn't flash before the score.
+    if (hasLiveData === false && lastResult) {
+      const side = (n: 1 | 2) =>
+        (n === 1 ? lastResult.player1 || lastResult.teamA : lastResult.player2 || lastResult.teamB) || '';
+      return (
+        <WinnerCelebration
+          winnerName={lastResult.winnerName || side(lastResult.winnerSide)}
+          opponentName={side(lastResult.winnerSide === 1 ? 2 : 1)}
+          scoreLabel={lastResult.result}
+          matchWinner={lastResult.winnerSide}
+          onDismiss={() => {}}
+          waitForNextMatch
+          minimal
+        />
+      );
+    }
     return hasLiveData === false ? <CourtWaitingScreen sport={routeSport} staff /> : <div className="fixed inset-0 bg-slate-950" />;
   }
 
