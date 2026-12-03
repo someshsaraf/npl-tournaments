@@ -1,0 +1,20 @@
+src/components/tournamentAdmin/LivePanel.tsx
+  s_817f7292661c84::t_9e1fd087e45412 527,529-537,549,551-552,562,579-593
+  s_817f7292661c84::t_b07beaab8a69c8 214-216,302-315,317,391
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "a32447d809fbb770f277a3364dc7405dfa6a3438",
+  "prompts": {},
+  "sessions": {
+    "s_817f7292661c84": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "74f2b191-ef87-4df8-b61c-05c66d09126e",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Somesh Saraf <somesh.saraf@gmail.com>"
+    }
+  }
+}
