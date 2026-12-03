@@ -1,0 +1,23 @@
+src/pages/ScoreControl.tsx
+  s_817f7292661c84::t_41d4da328cbe5e 44,236-247,545-559
+  s_817f7292661c84::t_f85daef95968c7 1
+src/pages/AdminScorePage.tsx
+  s_817f7292661c84::t_f85daef95968c7 88
+  s_817f7292661c84::t_41d4da328cbe5e 914
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f1cb00772a903015664444c03f21fd8adfea5519",
+  "prompts": {},
+  "sessions": {
+    "s_817f7292661c84": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "74f2b191-ef87-4df8-b61c-05c66d09126e",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Somesh Saraf <somesh.saraf@gmail.com>"
+    }
+  }
+}
