@@ -891,7 +891,7 @@ export const ScoreControl: React.FC = () => {
               setSaveMessage(
                 resultSaved
                   ? 'Result saved — see Results / Admin Results.'
-                  : 'Saving result… if it fails, tap Save & Share to retry.'
+                  : 'Saving result… if it fails, tap Save Result to retry.'
               );
             }
           }}

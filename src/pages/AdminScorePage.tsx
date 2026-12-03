@@ -58,7 +58,7 @@ import { captureAndPersistScoreSnapshot } from '../utils/scoreSnapshot';
 
 /**
  * Admin scoring desk (/admin/score) — like /scorer with slightly smaller type.
- * On save: persist result, snapshot to Storage photos/, offer WhatsApp share, return to /admin.
+ * Results save automatically when the match ends; Save Result retries if that failed.
  */
 export const AdminScorePage: React.FC = () => {
   const sport = useRouteSport();
@@ -98,7 +98,7 @@ export const AdminScorePage: React.FC = () => {
   }, [sport]);
 
   /**
-   * Auto-persist when the series ends — do not rely on tapping Save & Share.
+   * Auto-persist when the series ends — do not rely on tapping Save Result.
    * Concurrency: one write per match-id+score key via autoSavedKeyRef.
    */
   useEffect(() => {
@@ -128,7 +128,7 @@ export const AdminScorePage: React.FC = () => {
         console.error('Auto-save completed match failed:', err);
         autoSavedKeyRef.current = null;
         setResultSaved(false);
-        setSaveMessage('Auto-save failed — tap Save & Share to retry.');
+        setSaveMessage('Auto-save failed — tap Save Result to retry.');
       }
     })();
   }, [match]);
@@ -365,7 +365,7 @@ export const AdminScorePage: React.FC = () => {
   };
 
   const handleConfirmSave = async () => {
-    await saveCompletedMatch(pendingSaveMatch ?? match, true);
+    await saveCompletedMatch(pendingSaveMatch ?? match, false);
   };
 
   const handleStartNextGame = () => {
@@ -415,24 +415,21 @@ export const AdminScorePage: React.FC = () => {
   const isBo3 = match.bestOf === 3;
   const currentServer = isTennis ? tennisServer : match.server;
 
-  const saveShareLabel = isSavingResult
-    ? resultSaved
-      ? 'Sharing…'
-      : 'Saving…'
-    : resultSaved
-      ? 'Share Result'
-      : 'Save & Share';
+  // Results save automatically when the match ends; "Save Result" only shows if that failed.
+  const saveShareLabel = isSavingResult ? 'Saving…' : 'Save Result';
 
   const postMatchLinks = (
     <>
-      <button
-        type="button"
-        onClick={() => void handleConfirmSave()}
-        disabled={isSavingResult}
-        className="rounded-lg bg-emerald-500 text-slate-950 text-[10px] sm:text-xs font-black uppercase tracking-wide px-2.5 py-1.5 disabled:opacity-50"
-      >
-        {saveShareLabel}
-      </button>
+      {resultSaved ? null : (
+        <button
+          type="button"
+          onClick={() => void handleConfirmSave()}
+          disabled={isSavingResult}
+          className="rounded-lg bg-emerald-500 text-slate-950 text-[10px] sm:text-xs font-black uppercase tracking-wide px-2.5 py-1.5 disabled:opacity-50"
+        >
+          {saveShareLabel}
+        </button>
+      )}
       <Link
         to="/admin/results"
         className="rounded-lg border border-emerald-500/40 bg-emerald-400/15 text-emerald-200 text-[10px] sm:text-xs font-bold uppercase tracking-wide px-2.5 py-1.5 hover:bg-emerald-400/25"
@@ -450,7 +447,7 @@ export const AdminScorePage: React.FC = () => {
 
   const scorerOptionButtons = (
     <>
-      {seriesOver && (
+      {seriesOver && !resultSaved && (
         <button
           type="button"
           onClick={() => void handleConfirmSave()}
@@ -582,7 +579,7 @@ export const AdminScorePage: React.FC = () => {
                   {formatTennisGameLogLine(match) || formatTennisGamesLabel(match)}
                 </span>
               </span>
-              {!celebration && (
+              {!celebration && !resultSaved && (
                 <button
                   type="button"
                   onClick={() => void handleConfirmSave()}
@@ -615,7 +612,7 @@ export const AdminScorePage: React.FC = () => {
                   Next Game
                 </button>
               )}
-              {!celebration && seriesOver && (
+              {!celebration && seriesOver && !resultSaved && (
                 <button
                   type="button"
                   onClick={() => void handleConfirmSave()}
@@ -891,8 +888,8 @@ export const AdminScorePage: React.FC = () => {
             if (hasSeriesWinner(match)) {
               setSaveMessage(
                 resultSaved
-                  ? 'Result saved — see Admin → Results, or tap Share Result.'
-                  : 'Saving result… if it fails, tap Save & Share to retry.'
+                  ? 'Result saved — see Admin → Results.'
+                  : 'Saving result… if it fails, tap Save Result to retry.'
               );
             }
           }}
