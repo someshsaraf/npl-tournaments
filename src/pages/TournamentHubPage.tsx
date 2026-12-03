@@ -220,6 +220,8 @@ export default function TournamentHubPage({ sport, extraTabs = [] }: { sport: Sp
       icon: Radio,
       tone: 'rose',
       badge: onCourt ? 'Live' : undefined,
+      // Opens the full stream overlay (video + score bug), same as /live/:sport.
+      href: `/live/${slug}`,
       render: () => <LiveView sport={sport} />
     },
     {
