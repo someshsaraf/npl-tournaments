@@ -44,6 +44,12 @@ type WinnerCelebrationProps = {
  * Concurrency: mount-local only; fireworks cleaned up on unmount.
  * Input validation: trims strings; ignores malformed game score entries.
  */
+/** "Anand Veerasangaiah & Kshounis Bera" → ["Anand Veerasangaiah", "& Kshounis Bera"]; a single name stays one entry. */
+function pairLines(name: string): string[] {
+  const parts = name.split(/\s+&\s+/).filter(Boolean);
+  return parts.length > 1 ? parts.map((p, i) => (i === 0 ? p : `& ${p}`)) : [name];
+}
+
 export function WinnerCelebration({
   winnerName,
   opponentName,
@@ -99,23 +105,43 @@ export function WinnerCelebration({
     : showBo3Games
       ? 'clamp(3.5rem, min(20vw, 26dvh), 12rem)'
       : 'clamp(4rem, min(22vw, 32dvh), 14rem)';
-  // Long names (e.g. "Anand Veerasangaiah", or a pair) step down so the longest
-  // word fits the width and two lines still leave room for the score.
-  const longestWord = Math.max(4, ...String(winnerName || '').trim().split(/\s+/).map((w) => w.length));
-  const nameFit = `${((audience ? 88 : 86) / (longestWord * 0.62)).toFixed(2)}vw`;
-  const nameLines = String(winnerName || '').trim().length > 12 ? 2 : 1;
-  const nameHeight = nameLines === 2 ? (audience ? '15dvh' : '18dvh') : audience ? '24dvh' : '32dvh';
+  // Long names and pairs are sized to fit: a pair ("A & B") goes on two
+  // lines, one partner per line; a long single name may wrap to two. The
+  // font is set by the longest line's width and by the height the lines
+  // need, so the name, opponent, score and buttons all stay on screen.
+  const nameParts = pairLines(safeName);
+  const nameLen = safeName.length;
+  const longestWord = Math.max(4, ...safeName.split(/\s+/).map((w) => w.length));
+  const longestLine =
+    nameParts.length > 1
+      ? Math.max(longestWord, ...nameParts.map((l) => l.length))
+      : nameLen > 12
+        ? Math.max(longestWord, Math.ceil(nameLen / 2) + 1)
+        : Math.max(4, nameLen);
+  const nameLines = nameParts.length > 1 ? nameParts.length : nameLen > 12 ? 2 : 1;
+  const nameFit = `${((audience ? 88 : 86) / (longestLine * 0.6)).toFixed(2)}vw`;
+  const nameHeight =
+    nameLines === 1 ? (audience ? '24dvh' : '26dvh') : nameLines === 2 ? (audience ? '13dvh' : '10.5dvh') : audience ? '9dvh' : '7.5dvh';
   const fittedNameSize = `min(${nameSize}, ${nameFit}, ${nameHeight})`;
-  // A two-line name takes room from the score on a TV-shaped screen.
-  const fittedScoreSize = audience && nameLines === 2 ? 'clamp(4.5rem, min(24vw, 22dvh), 14rem)' : null;
+  // A two-line name takes room from the score.
+  const fittedScoreSize =
+    nameLines >= 2
+      ? audience
+        ? 'clamp(4.5rem, min(24vw, 22dvh), 14rem)'
+        : 'min(clamp(3rem, 14vw, 9rem), 13dvh)'
+      : null;
+  // "DEF. Opponent": sized by its length too (up to two lines).
+  const oppChars = safeOpponent.length + 5;
+  const oppPerLine = oppChars > 18 ? Math.ceil(oppChars / 2) + 2 : oppChars;
+  const oppFit = `${((audience ? 80 : 86) / (oppPerLine * 0.58)).toFixed(2)}vw`;
   const opponentSize = audience
-    ? 'clamp(1.35rem, min(4.2vw, 5.5dvh), 2.5rem)'
+    ? `min(clamp(1.35rem, min(4.2vw, 5.5dvh), 2.5rem), ${oppFit})`
     : showBo3Games
-      ? 'clamp(1.75rem, min(9vw, 12dvh), 5rem)'
-      : 'clamp(2rem, min(10vw, 14dvh), 6rem)';
+      ? `min(clamp(1.75rem, min(9vw, 12dvh), 5rem), ${oppFit}, ${oppChars > 18 ? '6dvh' : '12dvh'}, calc(${fittedNameSize} * 0.7))`
+      : `min(clamp(2rem, min(10vw, 14dvh), 6rem), ${oppFit}, ${oppChars > 18 ? '6.5dvh' : '13dvh'}, calc(${fittedNameSize} * 0.7))`;
   const scoreSize = audience
     ? 'clamp(7rem, min(28vw, 34dvh), 16rem)'
-    : 'clamp(3rem, 14vw, 9rem)';
+    : 'min(clamp(3rem, 14vw, 9rem), 22dvh)';
   const gameScoreSize = audience
     ? 'clamp(3.75rem, min(16vw, 20dvh), 9rem)'
     : 'clamp(1.75rem, min(11vw, 12dvh), 4.5rem)';
@@ -148,7 +174,7 @@ export function WinnerCelebration({
         className={
           audience
             ? 'relative z-10 flex h-full w-full max-w-[min(98vw,72rem)] flex-col items-center justify-center gap-2 sm:gap-3 px-3 sm:px-6 py-[max(0.75rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] text-center'
-            : 'relative z-10 flex flex-col items-center justify-center gap-4 sm:gap-6 px-4 text-center max-w-[96vw]'
+            : 'relative z-10 flex max-h-full w-full flex-col items-center justify-center-safe gap-[min(1.5rem,2.2dvh)] overflow-y-auto px-4 py-[max(0.75rem,env(safe-area-inset-top))] text-center max-w-[96vw]'
         }
       >
         {finals ? (
@@ -181,13 +207,19 @@ export function WinnerCelebration({
               ? '0 0 56px rgba(245,158,11,0.6), 0 6px 28px rgba(0,0,0,0.65)'
               : '0 0 48px rgba(52,211,153,0.55), 0 6px 28px rgba(0,0,0,0.65)',
             animation: 'winner-pop 0.7s cubic-bezier(0.22, 1.2, 0.36, 1) both',
-            display: '-webkit-box',
+            display: audience ? '-webkit-box' : 'block',
             WebkitLineClamp: audience ? 3 : undefined,
             WebkitBoxOrient: audience ? ('vertical' as const) : undefined,
             overflow: audience ? 'hidden' : undefined
           }}
         >
-          {safeName}
+          {nameParts.length > 1
+            ? nameParts.map((line, i) => (
+                <span key={i} className="block">
+                  {line}
+                </span>
+              ))
+            : safeName}
         </h1>
 
         {safeOpponent ? (
@@ -196,7 +228,7 @@ export function WinnerCelebration({
             style={{
               fontSize: opponentSize,
               textShadow: '0 2px 12px rgba(0,0,0,0.8)',
-              display: '-webkit-box',
+              display: audience ? '-webkit-box' : 'block',
               WebkitLineClamp: audience ? 2 : undefined,
               WebkitBoxOrient: audience ? ('vertical' as const) : undefined,
               overflow: audience ? 'hidden' : undefined
