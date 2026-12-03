@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { GameScore } from '../data/tournamentData';
 import { formatWinnerFirstScore } from '../utils/matchState';
+import { Link } from 'react-router-dom';
 import { FireworksCanvas } from './FireworksCanvas';
 
 type WinnerCelebrationProps = {
@@ -22,6 +23,10 @@ type WinnerCelebrationProps = {
    * next match is started from the admin Live page, then clears by itself.
    */
   waitForNextMatch?: boolean;
+  /** Scorer tablet: only the winner, "def." opponent and the score — no buttons or extra lines. */
+  minimal?: boolean;
+  /** A link shown under the buttons (e.g. back to the admin Live tab) instead of the waiting note. */
+  backLink?: { to: string; label: string };
   /** Larger type for audience /score displays */
   variant?: 'default' | 'audience';
   /** Optional subtitle (e.g. series status) */
@@ -61,6 +66,8 @@ export function WinnerCelebration({
   scoreLabel,
   onDismiss,
   waitForNextMatch = false,
+  minimal = false,
+  backLink,
   onSave,
   isSaving = false,
   alreadySaved = false,
@@ -134,7 +141,9 @@ export function WinnerCelebration({
     nameLines >= 2
       ? audience
         ? 'clamp(4.5rem, min(24vw, 22dvh), 14rem)'
-        : 'min(clamp(3rem, 14vw, 9rem), 13dvh)'
+        : minimal
+          ? 'min(clamp(4rem, 20vw, 12rem), 24dvh)'
+          : 'min(clamp(3rem, 14vw, 9rem), 13dvh)'
       : null;
   // "DEF. Opponent": sized by its length too (up to two lines).
   const oppChars = safeOpponent.length + 5;
@@ -147,7 +156,9 @@ export function WinnerCelebration({
       : `min(clamp(2rem, min(10vw, 14dvh), 6rem), ${oppFit}, ${oppChars > 18 ? '6.5dvh' : '13dvh'}, calc(${fittedNameSize} * 0.7))`;
   const scoreSize = audience
     ? 'clamp(7rem, min(28vw, 34dvh), 16rem)'
-    : 'min(clamp(3rem, 14vw, 9rem), 22dvh)';
+    : minimal
+      ? 'min(clamp(4rem, 22vw, 14rem), 30dvh)'
+      : 'min(clamp(3rem, 14vw, 9rem), 22dvh)';
   const gameScoreSize = audience
     ? 'clamp(3.75rem, min(16vw, 20dvh), 9rem)'
     : 'clamp(1.75rem, min(11vw, 12dvh), 4.5rem)';
@@ -163,7 +174,7 @@ export function WinnerCelebration({
       className="fixed inset-0 z-[60] flex flex-col items-center justify-center overflow-hidden"
       style={{
         // Fully opaque — never show live scoreboard through the celebration.
-        background: audience
+        background: audience || minimal
           ? finals
             ? 'radial-gradient(ellipse at center, #1c1408 0%, #020617 72%)'
             : '#020617'
@@ -327,7 +338,7 @@ export function WinnerCelebration({
           </p>
         )}
 
-        {safeSeries ? (
+        {safeSeries && !minimal ? (
           <p
             className={`shrink-0 font-black tracking-wide ${
               finals ? 'text-amber-300' : 'text-emerald-300'
@@ -337,12 +348,13 @@ export function WinnerCelebration({
             Games {safeSeries}
           </p>
         ) : null}
-        {safeSubtitle && !showBo3Games ? (
+        {safeSubtitle && !showBo3Games && !minimal ? (
           <p className="shrink-0 text-xs sm:text-sm font-bold text-slate-300 max-w-[92vw] text-center px-2">
             {safeSubtitle}
           </p>
         ) : null}
 
+        {minimal ? null : (
         <div
           className={
             audience
@@ -405,13 +417,21 @@ export function WinnerCelebration({
             >
               Continue
             </button>
-          ) : (
+          ) : audience ? (
             <p className="text-xs sm:text-sm font-bold uppercase tracking-[0.2em] text-amber-200/80 text-center">
-              {audience ? 'Holding for next match' : 'Waiting for next match — start it from the Live page'}
+              Holding for next match
             </p>
-          )}
+          ) : backLink ? (
+            <Link
+              to={backLink.to}
+              className="rounded-2xl border border-slate-500 bg-slate-800/80 px-8 py-3.5 text-sm sm:text-base font-black text-white active:scale-95"
+            >
+              {backLink.label}
+            </Link>
+          ) : null}
         </div>
-        {extraActions ? (
+        )}
+        {extraActions && !minimal ? (
           <div className="mt-4 flex flex-wrap items-center justify-center gap-2 w-full max-w-lg px-2">
             {extraActions}
           </div>

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { CheckCircle2, ExternalLink } from 'lucide-react';
 import { db } from '../db';
 import { AdminNav } from '../components/AdminNav';
@@ -33,6 +33,7 @@ import {
 } from '../utils/tournament';
 
 type TabKey = 'registrations' | 'setup' | 'draw' | 'schedule' | 'results' | 'publish' | 'live' | 'predictions' | 'winners';
+const TAB_KEYS: TabKey[] = ['registrations', 'setup', 'draw', 'schedule', 'results', 'publish', 'live', 'predictions', 'winners'];
 
 function blankFor(sport: Sport): Tournament {
   const blank = buildBlankTournament(sport, new Date().getFullYear());
@@ -51,7 +52,12 @@ export default function AdminTournamentPage({ sport }: { sport: Sport }) {
   const [draft, setDraft] = useState<Tournament | null>(null);
   const [published, setPublished] = useState<PublishedTournament | null>(null);
   const [loaded, setLoaded] = useState({ draft: false, published: false });
-  const [tab, setTab] = useState<TabKey>(DEFAULT_REGISTRATIONS[sport] ? 'registrations' : 'setup');
+  const [searchParams] = useSearchParams();
+  // ?tab=live (e.g. "Back to Live" from the score desk) opens that tab.
+  const [tab, setTab] = useState<TabKey>(() => {
+    const asked = searchParams.get('tab');
+    return asked && TAB_KEYS.includes(asked as TabKey) ? (asked as TabKey) : DEFAULT_REGISTRATIONS[sport] ? 'registrations' : 'setup';
+  });
   const [saveError, setSaveError] = useState<string | null>(null);
   const live = useSportLiveMatch(sport);
   const results = useSportResults(sport);

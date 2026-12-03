@@ -868,6 +868,7 @@ export const ScoreControl: React.FC = () => {
             }
           }}
           waitForNextMatch={hasSeriesWinner(match)}
+          minimal={hasSeriesWinner(match)}
           onSave={hasSeriesWinner(match) ? handleConfirmSave : undefined}
           isSaving={isSavingResult}
           alreadySaved={resultSaved}

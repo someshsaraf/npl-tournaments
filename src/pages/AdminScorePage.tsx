@@ -903,23 +903,12 @@ export const AdminScorePage: React.FC = () => {
             }
           }}
           waitForNextMatch={hasSeriesWinner(match)}
+          backLink={hasSeriesWinner(match) ? { to: `${adminPathForSport(sport)}?tab=live`, label: '← Back to Live' } : undefined}
           onSave={hasSeriesWinner(match) ? handleConfirmSave : undefined}
           isSaving={isSavingResult}
           alreadySaved={resultSaved}
           onNextGame={
             !hasSeriesWinner(match) && match.bestOf === 3 ? handleStartNextGame : undefined
-          }
-          extraActions={
-            hasSeriesWinner(match) ? (
-              <>
-                <p className="w-full text-center text-[11px] text-slate-400 font-semibold uppercase tracking-wider mb-1">
-                  {resultSaved
-                    ? 'Saved automatically · Share optional'
-                    : 'Saving automatically · Share opens next'}
-                </p>
-                {postMatchLinks}
-              </>
-            ) : undefined
           }
         />
       )}
