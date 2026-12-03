@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { CalendarDays, CalendarPlus, Check, ChevronDown, Clock, MapPin, Moon, Search, Star, Sun, Trophy, User, X } from 'lucide-react';
+import { CalendarDays, CalendarPlus, Check, ChevronDown, Clock, Download, Loader2, MapPin, Moon, Search, Star, Sun, Trophy, User, X } from 'lucide-react';
 import type { MatchState } from '../../data/tournamentData';
 import { categoryLabel, type TournamentFixture } from '../../data/tournament';
 import {
@@ -127,6 +127,44 @@ export function OrderOfPlay({ ctx, live, featuredId }: { ctx: TournamentContext;
       featured={featuredId === r.f.id}
     />
   );
+
+  const [pdfBusy, setPdfBusy] = useState(false);
+  const downloadDayPdf = async () => {
+    setPdfBusy(true);
+    try {
+      const { downloadDaySchedulePdf } = await import('../../utils/schedulePdf');
+      const cat = ctx.tournament.categories.find((c) => c.id === category);
+      downloadDaySchedulePdf({
+        title: ctx.tournament.title,
+        venue: ctx.tournament.venue,
+        dayLabel: day === TBD ? 'To be scheduled' : dayParts(day).long,
+        filterLabel: cat ? `${categoryLabel(cat)} only` : undefined,
+        sessions: sessions.map((sess) => ({
+          label: sess.label,
+          rows: sess.rows.map((r) => {
+            const a = resolveSide(ctx, r.f.sideA);
+            const b = resolveSide(ctx, r.f.sideB);
+            const t = clock12(r.f.time);
+            const c = ctx.tournament.categories.find((x) => x.id === r.f.categoryId);
+            const sc = fixtureScore(ctx, r.f, live, a.label, b.label, r.status, resultFor(ctx, r.f.id));
+            return {
+              order: orderOf.get(r.f.id) ?? 0,
+              time: r.f.time ? `${t.time} ${t.ampm}` : 'TBD',
+              court: r.f.court ? `C${r.f.court}` : '',
+              event: c ? categoryLabel(c) : '',
+              round: ROUND[r.f.stage],
+              sideA: a.label,
+              sideB: b.label,
+              score: r.status === 'live' ? 'Live' : r.status === 'completed' ? `${sc.gamesA}-${sc.gamesB}` : ''
+            };
+          })
+        })),
+        fileName: `order-of-play-${day === TBD ? 'tbd' : day}${cat ? `-${categoryLabel(cat).replace(/[^\w]+/g, '-').toLowerCase()}` : ''}`
+      });
+    } finally {
+      setPdfBusy(false);
+    }
+  };
 
   if (rows.length === 0) {
     return (
@@ -263,13 +301,24 @@ export function OrderOfPlay({ ctx, live, featuredId }: { ctx: TournamentContext;
             {day === TBD ? 'To be scheduled' : dayParts(day).long}
           </p>
         </div>
-        <p className="inline-flex items-center gap-1.5 text-xs text-slate-200">
+        <div className="flex flex-wrap items-center gap-3">
           {ctx.tournament.venue ? (
-            <>
+            <p className="inline-flex items-center gap-1.5 text-xs text-slate-200">
               <MapPin className="size-3.5" aria-hidden /> {ctx.tournament.venue}
-            </>
+            </p>
           ) : null}
-        </p>
+          {dayRows.length ? (
+            <button
+              type="button"
+              onClick={() => void downloadDayPdf()}
+              disabled={pdfBusy}
+              className="inline-flex items-center gap-1.5 rounded-full bg-lime-300 px-3.5 py-2 text-xs font-black text-slate-900 hover:bg-lime-200 disabled:opacity-60"
+            >
+              {pdfBusy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Download className="size-4" aria-hidden />}
+              Download PDF
+            </button>
+          ) : null}
+        </div>
       </header>
 
       {sessions.map((s) => (
