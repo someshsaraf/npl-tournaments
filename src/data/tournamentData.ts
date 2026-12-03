@@ -220,6 +220,10 @@ export interface CompletedMatch {
   gamesWon1?: number;
   gamesWon2?: number;
   gameScores?: GameScore[];
+  /** Match ended early (stopped from the score desk) or a walkover: why, as the admin typed it. */
+  endReason?: string;
+  /** Awarded without play — the other side wasn't available. */
+  walkover?: boolean;
   /** Public URL of score snapshot image in Storage `photos/` (optional). */
   snapshotUrl?: string;
   /** Storage object path, e.g. `photos/f-12-….png` (optional). */

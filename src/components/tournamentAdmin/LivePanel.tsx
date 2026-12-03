@@ -30,6 +30,7 @@ import { buildCustomTennisMatchState } from '../../utils/tennisCustomMatch';
 import { buildCustomMatchState } from '../../utils/customMatch';
 import { formatTennisStageLabel } from '../../utils/tennisMatchState';
 import { resetCompletedMatch } from '../../data/resetResult';
+import { giveWalkover } from '../../data/matchEnd';
 import {
   compareFixtureTime,
   fixtureStageLabel,
@@ -186,6 +187,30 @@ export function LivePanel({
       );
   };
 
+  // Walkover: one side wasn't available — the other wins without play.
+  const [walkoverFor, setWalkoverFor] = useState<string | null>(null);
+  const [walkoverSide, setWalkoverSide] = useState<1 | 2 | null>(null);
+  const [walkoverNote, setWalkoverNote] = useState('');
+  const [walkoverBusy, setWalkoverBusy] = useState(false);
+  const [walkoverMsg, setWalkoverMsg] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
+  const openWalkover = (id: string) => {
+    setWalkoverFor(id);
+    setWalkoverSide(null);
+    setWalkoverNote('');
+    setWalkoverMsg(null);
+  };
+  const saveWalkover = (f: TournamentFixture) => {
+    if (!published || !ctx || !walkoverSide) return;
+    setWalkoverBusy(true);
+    giveWalkover(published, ctx, f, walkoverSide, walkoverNote)
+      .then((row) => {
+        setWalkoverFor(null);
+        setWalkoverMsg({ tone: 'ok', text: `Walkover recorded: ${row.winnerName} gets the win. Reset it under Played matches if it was a mistake.` });
+      })
+      .catch((err: unknown) => setWalkoverMsg({ tone: 'error', text: err instanceof Error ? err.message : 'Could not record the walkover.' }))
+      .finally(() => setWalkoverBusy(false));
+  };
+
   const queue = useMemo(() => {
     if (!published || !ctx) return [];
     return published.fixtures
@@ -294,6 +319,11 @@ export function LivePanel({
                       {a.label} <span className="text-slate-500 font-normal">vs</span> {b.label}
                     </p>
                   </div>
+                  {!isLive && ready ? (
+                    <Btn small onClick={() => (walkoverFor === f.id ? setWalkoverFor(null) : openWalkover(f.id))}>
+                      Walkover
+                    </Btn>
+                  ) : null}
                   {isLive ? (
                     <Btn small onClick={() => navigate(deskPath)}>
                       Resume
@@ -307,11 +337,42 @@ export function LivePanel({
                       <Play className="size-3" aria-hidden /> Start
                     </Btn>
                   )}
+                  {walkoverFor === f.id ? (
+                    <div className="basis-full space-y-2 rounded-lg border border-slate-700 bg-slate-900/70 p-3">
+                      <p className="text-xs text-slate-400">
+                        Who gets the walkover? They win without play and get the win points; games are recorded as a clean win.
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        {([1, 2] as const).map((side) => (
+                          <Chip key={side} active={walkoverSide === side} onClick={() => setWalkoverSide(side)}>
+                            {side === 1 ? a.label : b.label}
+                          </Chip>
+                        ))}
+                      </div>
+                      <input
+                        id={`walkover-note-${f.id}`}
+                        value={walkoverNote}
+                        onChange={(e) => setWalkoverNote(e.target.value)}
+                        maxLength={200}
+                        placeholder={`Reason (optional), e.g. ${walkoverSide === 1 ? b.label : a.label} not available`}
+                        className={inputCls}
+                      />
+                      <div className="flex gap-2">
+                        <Btn small tone="primary" disabled={!walkoverSide || walkoverBusy} onClick={() => saveWalkover(f)}>
+                          {walkoverBusy ? 'Saving…' : 'Give walkover'}
+                        </Btn>
+                        <Btn small onClick={() => setWalkoverFor(null)}>
+                          Cancel
+                        </Btn>
+                      </div>
+                    </div>
+                  ) : null}
                 </li>
               );
             })}
           </ul>
         )}
+        {walkoverMsg ? <Notice tone={walkoverMsg.tone}>{walkoverMsg.text}</Notice> : null}
         {error ? <Notice tone="error">{error}</Notice> : null}
       </Panel>
 
@@ -343,7 +404,7 @@ export function LivePanel({
                     </p>
                     {r ? (
                       <p className="text-xs text-emerald-300/90">
-                        {winner} won {r.result}
+                        {r.walkover ? `${winner} — walkover${r.endReason ? ` (${r.endReason})` : ''}` : `${winner} won ${r.result}`}
                       </p>
                     ) : null}
                   </div>

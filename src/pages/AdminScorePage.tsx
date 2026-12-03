@@ -1,9 +1,12 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ref, set, onValue } from '../lib/realtime';
+import { ref, set, onValue, remove } from '../lib/realtime';
 import { db, liveMatchPath } from '../db';
 import { useRouteSport } from '../hooks/useRouteSport';
 import { CourtWaitingScreen } from '../components/CourtWaitingScreen';
+import { StopMatchDialog } from '../components/StopMatchDialog';
+import { stopMatchWithResult } from '../data/matchEnd';
+import { resetCompletedMatch } from '../data/resetResult';
 import { adminPathForSport } from '../data/sports';
 import {
   FIXTURES,
@@ -63,6 +66,15 @@ import { captureAndPersistScoreSnapshot } from '../utils/scoreSnapshot';
 export const AdminScorePage: React.FC = () => {
   const sport = useRouteSport();
   const navigate = useNavigate();
+  const [showStop, setShowStop] = useState(false);
+  const [stopBusy, setStopBusy] = useState(false);
+  const [stopError, setStopError] = useState<string | null>(null);
+  const [resetArmed, setResetArmed] = useState(false);
+  useEffect(() => {
+    if (!resetArmed) return;
+    const t = window.setTimeout(() => setResetArmed(false), 4000);
+    return () => window.clearTimeout(t);
+  }, [resetArmed]);
   const [match, setMatch] = useState<MatchState>(INITIAL_MATCH);
   /** null until the first live snapshot arrives; then whether a match exists. */
   const [hasLiveData, setHasLiveData] = useState<boolean | null>(null);
@@ -445,8 +457,68 @@ export const AdminScorePage: React.FC = () => {
     </>
   );
 
+  const liveTabPath = `${adminPathForSport(sport)}?tab=live`;
+  const matchId = typeof match.currentMatchId === 'string' ? match.currentMatchId.trim() : '';
+  const games1 = isTennis ? (match.tennis?.gamesWon1 ?? 0) : match.bestOf === 3 ? match.gamesWon1 : (match.score1 ?? 0);
+  const games2 = isTennis ? (match.tennis?.gamesWon2 ?? 0) : match.bestOf === 3 ? match.gamesWon2 : (match.score2 ?? 0);
+
+  /** Stop: record the match as finished at the current score, with the admin's reason. */
+  const handleStopMatch = async (winner: 1 | 2, reason: string) => {
+    setStopBusy(true);
+    setStopError(null);
+    try {
+      await stopMatchWithResult(match, winner, reason);
+      setShowStop(false);
+      navigate(liveTabPath);
+    } catch (err) {
+      setStopError(err instanceof Error ? err.message : 'Could not stop the match — check your connection.');
+    } finally {
+      setStopBusy(false);
+    }
+  };
+
+  /** Reset: started by mistake — clear the court (and any saved result) so it can be started again. */
+  const handleResetMatch = async () => {
+    if (!resetArmed) {
+      setResetArmed(true);
+      return;
+    }
+    setResetArmed(false);
+    try {
+      await Promise.all([remove(ref(db, liveMatchPath(sport))), matchId ? resetCompletedMatch(matchId, sport) : Promise.resolve()]);
+      navigate(liveTabPath);
+    } catch (err) {
+      console.error('Failed to reset match:', err);
+      setSaveMessage('Could not reset the match — check your connection.');
+    }
+  };
+
   const scorerOptionButtons = (
     <>
+      {!seriesOver && matchId ? (
+        <button
+          type="button"
+          onClick={() => {
+            setStopError(null);
+            setShowStop(true);
+          }}
+          className="text-[10px] sm:text-xs font-black px-2.5 py-1.5 rounded-lg bg-rose-500/90 text-white border border-rose-300/60 active:scale-95"
+        >
+          Stop
+        </button>
+      ) : null}
+      {matchId ? (
+        <button
+          type="button"
+          onClick={() => void handleResetMatch()}
+          title="Started by mistake? Clears it so it can be started again from the Live tab."
+          className={`text-[10px] sm:text-xs font-black px-2.5 py-1.5 rounded-lg border active:scale-95 ${
+            resetArmed ? 'bg-amber-400 text-slate-950 border-amber-200' : 'bg-slate-800 text-slate-200 border-slate-600'
+          }`}
+        >
+          {resetArmed ? 'Tap again to reset' : 'Reset'}
+        </button>
+      ) : null}
       {seriesOver && !resultSaved && (
         <button
           type="button"
@@ -903,6 +975,20 @@ export const AdminScorePage: React.FC = () => {
           }
         />
       )}
+
+      {showStop ? (
+        <StopMatchDialog
+          name1={match.player1 || match.teamA || 'Side A'}
+          name2={match.player2 || match.teamB || 'Side B'}
+          games1={games1}
+          games2={games2}
+          scoreLine={isTennis ? `games ${games1}-${games2}` : `${games1}-${games2}`}
+          busy={stopBusy}
+          error={stopError}
+          onCancel={() => setShowStop(false)}
+          onStop={(w, r) => void handleStopMatch(w, r)}
+        />
+      ) : null}
 
       {showAd && currentAd && (
         <BetweenMatchAd ad={currentAd} onComplete={dismissAd} allowSkip durationMs={8000} />

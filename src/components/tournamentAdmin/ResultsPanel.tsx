@@ -170,6 +170,7 @@ function ResultRow({
             <span className={row.winnerSide === 2 ? 'font-black' : 'text-slate-400'}>{nameB}</span>
             <span className="ml-2 font-mono text-emerald-300">{row.result}</span>
           </p>
+          {row.walkover && row.endReason ? <p className="text-xs text-amber-300/90 truncate">Walkover: {row.endReason}</p> : null}
         </div>
         {!editing ? (
           <div className="flex gap-2">
