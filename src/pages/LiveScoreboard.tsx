@@ -44,8 +44,8 @@ import {
   tennisMatchPoint
 } from '../utils/tennisScoring';
 import { TennisPointText } from '../components/TennisPointText';
-import { TennisCourtSide, TennisNet } from '../components/TennisCourtSide';
-import { COURT } from '../utils/tennisCourtTheme';
+import { TennisBroadcastBoard } from '../components/TennisBroadcastBoard';
+import { BROADCAST } from '../utils/tennisCourtTheme';
 import { goldenPointFontSize } from '../utils/tennisScoring';
 import {
   formatTennisGameLogLine,
@@ -331,7 +331,7 @@ export const LiveScoreboard: React.FC = () => {
         cssImmersive ? 'npl-live-immersive' : ''
       }`}
       style={{
-        ...(isTennis ? { background: COURT.chrome } : {}),
+        ...(isTennis ? { background: BROADCAST.chrome } : {}),
         position: 'fixed',
         inset: 0,
         width: '100vw',
@@ -669,39 +669,16 @@ export const LiveScoreboard: React.FC = () => {
           </p>
         </main>
       ) : isTennis ? (
-        <main className="flex-1 min-h-0 grid grid-cols-2 relative">
-          {([1, 2] as const).map((side) => {
-            const serving = showServing && activeServer === side;
-            return (
-              <TennisCourtSide
-                key={side}
-                match={match}
-                side={side}
-                name={side === 1 ? name1 : name2}
-                team={side === 1 ? team1 : team2}
-                serving={serving}
-                size="lg"
-                nameFontSize={nameFontSize(side === 1 ? name1 : name2)}
-                pointFontSize={
-                  goldenActive
-                    ? goldenPointFontSize(40, 24)
-                    : fitScore(String(side === 1 ? tennisDisplay1 : tennisDisplay2), 'clamp(5rem, min(34vw, 50dvh), 30rem)')
-                }
-                topSlot={serving ? <ServingBadge size="lg" /> : null}
-                cornerSlot={
-                  serving ? (
-                    <span className="p-1.5 rounded-xl bg-black/30 ring-2 ring-[#e4ff3a]/70" title="Serving">
-                      <ServeRacket active size={36} title="Serving" />
-                    </span>
-                  ) : null
-                }
-              >
-                <TennisPointText match={match} text={String(side === 1 ? tennisDisplay1 : tennisDisplay2)} />
-              </TennisCourtSide>
-            );
-          })}
-          <TennisNet />
-        </main>
+        <TennisBroadcastBoard
+          match={match}
+          size="lg"
+          sides={[
+            { name: name1, nameText: name1, point: String(tennisDisplay1) },
+            { name: name2, nameText: name2, point: String(tennisDisplay2) }
+          ]}
+          server={activeServer === 2 ? 2 : 1}
+          showServing={showServing}
+        />
       ) : (
       <main className="flex-1 min-h-0 grid grid-cols-2 relative">
         <section

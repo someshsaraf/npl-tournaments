@@ -36,7 +36,8 @@ import {
   isTennisGoldenPointActive
 } from '../utils/tennisScoring';
 import { TennisPointText } from '../components/TennisPointText';
-import { COURT } from '../utils/tennisCourtTheme';
+import { BROADCAST } from '../utils/tennisCourtTheme';
+import { TennisBroadcastBoard } from '../components/TennisBroadcastBoard';
 import { goldenPointFontSize } from '../utils/tennisScoring';
 import { formatTennisGameLogLine, formatTennisGamesLabel, formatTennisStageLabel } from '../utils/tennisMatchState';
 import {
@@ -522,7 +523,7 @@ export const AdminScorePage: React.FC = () => {
     <div
       className={`${isTennis ? '' : 'bg-slate-950'} text-slate-100 font-sans overflow-hidden flex flex-col`}
       style={{
-        ...(isTennis ? { background: COURT.chrome } : {}),
+        ...(isTennis ? { background: BROADCAST.chrome } : {}),
         position: 'fixed',
         inset: 0,
         width: '100vw',
@@ -649,126 +650,161 @@ export const AdminScorePage: React.FC = () => {
       ) : null}
 
       {/* Score stage — fills all remaining viewport */}
-      <main className="flex-1 min-h-0 grid grid-cols-2 relative">
-        {/* Left */}
-        <section
-          className="flex flex-col min-h-0 min-w-0"
-          style={{
-            background: isTennis
-              ? currentServer === 1 ? COURT.green.serving : COURT.green.base
-              : currentServer === 1
-                ? 'linear-gradient(180deg, rgba(67,56,202,0.35) 0%, rgba(2,6,23,1) 55%)'
-                : 'rgba(2,6,23,1)',
-            borderRight: '1px solid rgba(51,65,85,0.6)'
-          }}
-        >
-          <div className="shrink-0 px-3 pt-2 flex flex-col gap-1.5">
-            <div className="flex items-center justify-between gap-2">
-              <label className="min-w-0 flex-1">
-                <span className="sr-only">Player 1 name</span>
+      {isTennis ? (
+        <TennisBroadcastBoard
+          match={match}
+          sides={[
+            { name: (
                 <input
                   type="text"
                   value={match.player1 ?? ''}
                   onChange={(e) => handlePlayerNameChange(1, e.target.value)}
                   maxLength={80}
                   placeholder={name1}
-                  className="w-full min-w-0 bg-transparent text-sm sm:text-xl md:text-2xl font-black text-white truncate leading-none border border-transparent hover:border-slate-600 focus:border-indigo-400 focus:bg-slate-900/60 rounded-lg px-1.5 py-1 outline-none"
+                  className="w-full min-w-0 bg-transparent uppercase text-white border border-transparent hover:border-white/25 focus:border-white/50 focus:bg-black/30 rounded-lg px-1 outline-none"
+                  style={{ font: 'inherit', letterSpacing: 'inherit' }}
                   aria-label="Edit player 1 name"
                 />
-              </label>
-              {currentServer === 1 ? (
-                <span className="shrink-0" title="Serving">
-                  <ServeRacket active size={28} title="Serving" />
-                </span>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => handleSetServer(1)}
-                  title="Set this side as server"
-                  className="shrink-0 text-[9px] sm:text-[10px] font-bold px-2 py-1 rounded-lg bg-slate-800 text-slate-300 border border-slate-700 active:scale-95"
-                >
-                  SET SERVE
-                </button>
-              )}
-            </div>
-            {currentServer === 1 ? (
-              <ServingBadge size="md" className="self-start" />
-            ) : null}
-          </div>
-
-          <div className="flex-1 min-h-0 flex items-center justify-center">
-            <span
-              className={`font-black font-mono tabular-nums leading-none select-none ${isTennis ? '' : 'text-indigo-300'}`}
-              style={{ ...(isTennis ? { color: COURT.ball } : {}), fontSize: isTennis ? goldenActive ? goldenPointFontSize(20, 11) : 'clamp(2.25rem, min(16vw, 24dvh), 7rem)' : 'clamp(3.25rem, min(22vw, 32dvh), 11rem)' }}
-            >
-              {isTennis ? <TennisPointText match={match} text={String(tennisDisplay1)} /> : score1}
-            </span>
-          </div>
-        </section>
-
-        {/* Right */}
-        <section
-          className="flex flex-col min-h-0 min-w-0"
-          style={{
-            background: isTennis
-              ? currentServer === 2 ? COURT.blue.serving : COURT.blue.base
-              : currentServer === 2
-                ? 'linear-gradient(180deg, rgba(190,24,93,0.35) 0%, rgba(2,6,23,1) 55%)'
-                : 'rgba(2,6,23,1)'
-          }}
-        >
-          <div className="shrink-0 px-3 pt-2 flex flex-col gap-1.5">
-            <div className="flex items-center justify-between gap-2">
-              <label className="min-w-0 flex-1">
-                <span className="sr-only">Player 2 name</span>
+              ), nameText: name1, point: String(tennisDisplay1) },
+            { name: (
                 <input
                   type="text"
                   value={match.player2 ?? ''}
                   onChange={(e) => handlePlayerNameChange(2, e.target.value)}
                   maxLength={80}
                   placeholder={name2}
-                  className="w-full min-w-0 bg-transparent text-sm sm:text-xl md:text-2xl font-black text-white truncate leading-none border border-transparent hover:border-slate-600 focus:border-rose-400 focus:bg-slate-900/60 rounded-lg px-1.5 py-1 outline-none"
+                  className="w-full min-w-0 bg-transparent uppercase text-white border border-transparent hover:border-white/25 focus:border-white/50 focus:bg-black/30 rounded-lg px-1 outline-none"
+                  style={{ font: 'inherit', letterSpacing: 'inherit' }}
                   aria-label="Edit player 2 name"
                 />
-              </label>
-              {currentServer === 2 ? (
-                <span className="shrink-0" title="Serving">
-                  <ServeRacket active size={28} title="Serving" />
-                </span>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => handleSetServer(2)}
-                  title="Set this side as server"
-                  className="shrink-0 text-[9px] sm:text-[10px] font-bold px-2 py-1 rounded-lg bg-slate-800 text-slate-300 border border-slate-700 active:scale-95"
-                >
-                  SET SERVE
-                </button>
-              )}
+              ), nameText: name2, point: String(tennisDisplay2) }
+          ]}
+          server={currentServer === 2 ? 2 : 1}
+          showServing={!seriesOver}
+          onPlus={handleScorePoint}
+          onMinus={handleDecrement}
+          plusDisabled={scoreButtonsLocked}
+          onSetServer={handleSetServer}
+        />
+      ) : (
+      <main className="flex-1 min-h-0 grid grid-cols-2 relative">
+          {/* Left */}
+          <section
+            className="flex flex-col min-h-0 min-w-0"
+            style={{
+              background: currentServer === 1
+                  ? 'linear-gradient(180deg, rgba(67,56,202,0.35) 0%, rgba(2,6,23,1) 55%)'
+                  : 'rgba(2,6,23,1)',
+              borderRight: '1px solid rgba(51,65,85,0.6)'
+            }}
+          >
+            <div className="shrink-0 px-3 pt-2 flex flex-col gap-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <label className="min-w-0 flex-1">
+                  <span className="sr-only">Player 1 name</span>
+                  <input
+                    type="text"
+                    value={match.player1 ?? ''}
+                    onChange={(e) => handlePlayerNameChange(1, e.target.value)}
+                    maxLength={80}
+                    placeholder={name1}
+                    className="w-full min-w-0 bg-transparent text-sm sm:text-xl md:text-2xl font-black text-white truncate leading-none border border-transparent hover:border-slate-600 focus:border-indigo-400 focus:bg-slate-900/60 rounded-lg px-1.5 py-1 outline-none"
+                    aria-label="Edit player 1 name"
+                  />
+                </label>
+                {currentServer === 1 ? (
+                  <span className="shrink-0" title="Serving">
+                    <ServeRacket active size={28} title="Serving" />
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => handleSetServer(1)}
+                    title="Set this side as server"
+                    className="shrink-0 text-[9px] sm:text-[10px] font-bold px-2 py-1 rounded-lg bg-slate-800 text-slate-300 border border-slate-700 active:scale-95"
+                  >
+                    SET SERVE
+                  </button>
+                )}
+              </div>
+              {currentServer === 1 ? (
+                <ServingBadge size="md" className="self-start" />
+              ) : null}
             </div>
-            {currentServer === 2 ? (
-              <ServingBadge size="md" className="self-start" />
-            ) : null}
-          </div>
-
-          <div className="flex-1 min-h-0 flex items-center justify-center">
-            <span
-              className={`font-black font-mono tabular-nums leading-none select-none ${isTennis ? '' : 'text-rose-300'}`}
-              style={{ ...(isTennis ? { color: COURT.ball } : {}), fontSize: isTennis ? goldenActive ? goldenPointFontSize(20, 11) : 'clamp(2.25rem, min(16vw, 24dvh), 7rem)' : 'clamp(3.25rem, min(22vw, 32dvh), 11rem)' }}
-            >
-              {isTennis ? <TennisPointText match={match} text={String(tennisDisplay2)} /> : score2}
+  
+            <div className="flex-1 min-h-0 flex items-center justify-center">
+              <span
+                className={`font-black font-mono tabular-nums leading-none select-none ${isTennis ? '' : 'text-indigo-300'}`}
+                style={{ fontSize: isTennis ? goldenActive ? goldenPointFontSize(20, 11) : 'clamp(2.25rem, min(16vw, 24dvh), 7rem)' : 'clamp(3.25rem, min(22vw, 32dvh), 11rem)' }}
+              >
+                {isTennis ? <TennisPointText match={match} text={String(tennisDisplay1)} /> : score1}
+              </span>
+            </div>
+          </section>
+  
+          {/* Right */}
+          <section
+            className="flex flex-col min-h-0 min-w-0"
+            style={{
+              background: currentServer === 2
+                  ? 'linear-gradient(180deg, rgba(190,24,93,0.35) 0%, rgba(2,6,23,1) 55%)'
+                  : 'rgba(2,6,23,1)'
+            }}
+          >
+            <div className="shrink-0 px-3 pt-2 flex flex-col gap-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <label className="min-w-0 flex-1">
+                  <span className="sr-only">Player 2 name</span>
+                  <input
+                    type="text"
+                    value={match.player2 ?? ''}
+                    onChange={(e) => handlePlayerNameChange(2, e.target.value)}
+                    maxLength={80}
+                    placeholder={name2}
+                    className="w-full min-w-0 bg-transparent text-sm sm:text-xl md:text-2xl font-black text-white truncate leading-none border border-transparent hover:border-slate-600 focus:border-rose-400 focus:bg-slate-900/60 rounded-lg px-1.5 py-1 outline-none"
+                    aria-label="Edit player 2 name"
+                  />
+                </label>
+                {currentServer === 2 ? (
+                  <span className="shrink-0" title="Serving">
+                    <ServeRacket active size={28} title="Serving" />
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => handleSetServer(2)}
+                    title="Set this side as server"
+                    className="shrink-0 text-[9px] sm:text-[10px] font-bold px-2 py-1 rounded-lg bg-slate-800 text-slate-300 border border-slate-700 active:scale-95"
+                  >
+                    SET SERVE
+                  </button>
+                )}
+              </div>
+              {currentServer === 2 ? (
+                <ServingBadge size="md" className="self-start" />
+              ) : null}
+            </div>
+  
+            <div className="flex-1 min-h-0 flex items-center justify-center">
+              <span
+                className={`font-black font-mono tabular-nums leading-none select-none ${isTennis ? '' : 'text-rose-300'}`}
+                style={{ fontSize: isTennis ? goldenActive ? goldenPointFontSize(20, 11) : 'clamp(2.25rem, min(16vw, 24dvh), 7rem)' : 'clamp(3.25rem, min(22vw, 32dvh), 11rem)' }}
+              >
+                {isTennis ? <TennisPointText match={match} text={String(tennisDisplay2)} /> : score2}
+              </span>
+            </div>
+          </section>
+  
+          <div className="pointer-events-none absolute inset-y-[18%] left-1/2 -translate-x-1/2 flex items-center">
+            <span className="text-slate-600 font-black tracking-[0.3em] text-xs sm:text-base bg-slate-950/70 px-2 py-1 rounded">
+              VS
             </span>
           </div>
-        </section>
+        </main>
+      )}
 
-        <div className="pointer-events-none absolute inset-y-[18%] left-1/2 -translate-x-1/2 flex items-center">
-          <span className="text-slate-600 font-black tracking-[0.3em] text-xs sm:text-base bg-slate-950/70 px-2 py-1 rounded">
-            VS
-          </span>
-        </div>
-      </main>
-
-      {/* Control dock — compact full-width */}
+      {/* Control dock — compact full-width (tennis: buttons sit in each player's row) */}
+      {isTennis ? null : (
       <footer
         className="shrink-0 grid grid-cols-4 gap-2 px-2 sm:px-4 border-t border-slate-800 bg-slate-950"
         style={{
@@ -790,7 +826,7 @@ export const AdminScorePage: React.FC = () => {
           disabled={scoreButtonsLocked}
           className="rounded-xl text-white font-black active:scale-95 disabled:opacity-35"
           style={{
-            backgroundColor: isTennis ? COURT.plus1 : '#4f46e5',
+            backgroundColor: '#4f46e5',
             fontSize: 'clamp(1.05rem, 3vw, 1.65rem)',
             padding: '0.7rem 0'
           }}
@@ -811,7 +847,7 @@ export const AdminScorePage: React.FC = () => {
           disabled={scoreButtonsLocked}
           className="rounded-xl text-white font-black active:scale-95 disabled:opacity-35"
           style={{
-            backgroundColor: isTennis ? COURT.plus2 : '#e11d48',
+            backgroundColor: '#e11d48',
             fontSize: 'clamp(1.05rem, 3vw, 1.65rem)',
             padding: '0.7rem 0'
           }}
@@ -819,6 +855,7 @@ export const AdminScorePage: React.FC = () => {
           {isTennis ? '+' : '+1'}
         </button>
       </footer>
+      )}
 
       {saveMessage && (
         <p className="absolute bottom-[4.5rem] left-1/2 -translate-x-1/2 text-[11px] text-slate-300 bg-slate-900/90 border border-slate-700 px-3 py-1 rounded-full z-40 pointer-events-none">

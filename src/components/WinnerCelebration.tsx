@@ -17,6 +17,11 @@ type WinnerCelebrationProps = {
   onNewMatch?: () => void;
   /** Continue to next game in a best-of-3 series */
   onNextGame?: () => void;
+  /**
+   * Scorer after the match: no Continue — the winner screen stays until the
+   * next match is started from the admin Live page, then clears by itself.
+   */
+  waitForNextMatch?: boolean;
   /** Larger type for audience /score displays */
   variant?: 'default' | 'audience';
   /** Optional subtitle (e.g. series status) */
@@ -55,6 +60,7 @@ export function WinnerCelebration({
   opponentName,
   scoreLabel,
   onDismiss,
+  waitForNextMatch = false,
   onSave,
   isSaving = false,
   alreadySaved = false,
@@ -386,7 +392,7 @@ export function WinnerCelebration({
             </button>
           )}
           {/* Court scoreboard (/score): fireworks hold until the next match starts — no dismiss. */}
-          {!audience ? (
+          {!audience && !waitForNextMatch ? (
             <button
               type="button"
               onClick={onDismiss}
@@ -400,8 +406,8 @@ export function WinnerCelebration({
               Continue
             </button>
           ) : (
-            <p className="text-xs sm:text-sm font-bold uppercase tracking-[0.2em] text-amber-200/80">
-              Holding for next match
+            <p className="text-xs sm:text-sm font-bold uppercase tracking-[0.2em] text-amber-200/80 text-center">
+              {audience ? 'Holding for next match' : 'Waiting for next match — start it from the Live page'}
             </p>
           )}
         </div>

@@ -40,8 +40,8 @@ import {
   isTennisGoldenPointActive
 } from '../utils/tennisScoring';
 import { TennisPointText } from '../components/TennisPointText';
-import { TennisCourtSide, TennisNet } from '../components/TennisCourtSide';
-import { COURT } from '../utils/tennisCourtTheme';
+import { TennisBroadcastBoard } from '../components/TennisBroadcastBoard';
+import { BROADCAST } from '../utils/tennisCourtTheme';
 import { goldenPointFontSize } from '../utils/tennisScoring';
 import { formatTennisGameLogLine, formatTennisGamesLabel, formatTennisStageLabel } from '../utils/tennisMatchState';
 import {
@@ -231,6 +231,18 @@ export const ScoreControl: React.FC = () => {
       matchWinner: match.matchWinner
     });
   }, [match]);
+
+  // A new match started from the admin Live page (or the match was reset):
+  // drop the previous winner screen and show the new match at 0-0.
+  useEffect(() => {
+    if (!celebration?.seriesOver || hasSeriesWinner(match)) return;
+    promptedKeyRef.current = null;
+    autoSavedKeyRef.current = null;
+    setPendingSaveMatch(null);
+    setCelebration(null);
+    setResultSaved(false);
+    setSaveMessage(null);
+  }, [match, celebration]);
 
   const updateMatchState = (next: MatchState) => {
     setMatch(next);
@@ -524,7 +536,7 @@ export const ScoreControl: React.FC = () => {
     <div
       className={`${isTennis ? '' : 'bg-slate-950'} text-slate-100 font-sans overflow-hidden flex flex-col`}
       style={{
-        ...(isTennis ? { background: COURT.chrome } : {}),
+        ...(isTennis ? { background: BROADCAST.chrome } : {}),
         position: 'fixed',
         inset: 0,
         width: '100vw',
@@ -650,42 +662,19 @@ export const ScoreControl: React.FC = () => {
 
       {/* Score stage — fills all remaining viewport */}
       {isTennis ? (
-        <main className="flex-1 min-h-0 grid grid-cols-2 relative">
-          {([1, 2] as const).map((side) => (
-            <TennisCourtSide
-              key={side}
-              match={match}
-              side={side}
-              name={side === 1 ? name1 : name2}
-              serving={currentServer === side && !seriesOver}
-              nameFontSize={scorerNameSize(side === 1 ? name1 : name2)}
-              pointFontSize={
-                goldenActive
-                  ? goldenPointFontSize(40, 20)
-                  : fitScore(String(side === 1 ? tennisDisplay1 : tennisDisplay2), 'clamp(5rem, min(34vw, 46dvh), 28rem)')
-              }
-              cornerSlot={
-                currentServer === side ? (
-                  <span className="shrink-0 p-1.5 rounded-xl bg-black/30 ring-2 ring-[#e4ff3a]/70" title="Serving">
-                    <ServeRacket active size={36} title="Serving" />
-                  </span>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => handleSetServer(side)}
-                    title="Set this side as server"
-                    className="shrink-0 text-[10px] sm:text-xs font-bold px-2.5 py-1.5 rounded-lg bg-black/30 text-white/85 border border-white/25 active:scale-95"
-                  >
-                    SET SERVE
-                  </button>
-                )
-              }
-            >
-              <TennisPointText match={match} text={String(side === 1 ? tennisDisplay1 : tennisDisplay2)} />
-            </TennisCourtSide>
-          ))}
-          <TennisNet />
-        </main>
+        <TennisBroadcastBoard
+          match={match}
+          sides={[
+            { name: name1, nameText: name1, point: String(tennisDisplay1) },
+            { name: name2, nameText: name2, point: String(tennisDisplay2) }
+          ]}
+          server={currentServer === 2 ? 2 : 1}
+          showServing={!seriesOver}
+          onPlus={handleScorePoint}
+          onMinus={handleDecrement}
+          plusDisabled={scoreButtonsLocked}
+          onSetServer={handleSetServer}
+        />
       ) : (
       <main className="flex-1 min-h-0 grid grid-cols-2 relative">
           {/* Left */}
@@ -791,9 +780,10 @@ export const ScoreControl: React.FC = () => {
         </main>
       )}
 
-      {/* Control dock — compact full-width */}
+      {/* Control dock — compact full-width (tennis: buttons sit in each player's row) */}
+      {isTennis ? null : (
       <footer
-        className={`shrink-0 grid grid-cols-4 gap-2 px-2 sm:px-4 border-t border-slate-800 ${isTennis ? 'bg-black/25' : 'bg-slate-950'}`}
+        className={`shrink-0 grid grid-cols-4 gap-2 px-2 sm:px-4 border-t border-slate-800 bg-slate-950`}
         style={{
           paddingTop: '0.5rem',
           paddingBottom: 'max(0.5rem, env(safe-area-inset-bottom))'
@@ -813,7 +803,7 @@ export const ScoreControl: React.FC = () => {
           disabled={scoreButtonsLocked}
           className="rounded-xl text-white font-black active:scale-95 disabled:opacity-35"
           style={{
-            backgroundColor: isTennis ? COURT.plus1 : '#4f46e5',
+            backgroundColor: '#4f46e5',
             fontSize: isTennis ? 'clamp(1.75rem, 5vw, 2.75rem)' : 'clamp(1.25rem, 3.5vw, 2rem)',
             padding: isTennis ? '0.6rem 0' : '0.85rem 0'
           }}
@@ -834,7 +824,7 @@ export const ScoreControl: React.FC = () => {
           disabled={scoreButtonsLocked}
           className="rounded-xl text-white font-black active:scale-95 disabled:opacity-35"
           style={{
-            backgroundColor: isTennis ? COURT.plus2 : '#e11d48',
+            backgroundColor: '#e11d48',
             fontSize: isTennis ? 'clamp(1.75rem, 5vw, 2.75rem)' : 'clamp(1.25rem, 3.5vw, 2rem)',
             padding: isTennis ? '0.6rem 0' : '0.85rem 0'
           }}
@@ -842,6 +832,7 @@ export const ScoreControl: React.FC = () => {
           {isTennis ? '+' : '+1'}
         </button>
       </footer>
+      )}
 
       {saveMessage && (
         <p className="absolute bottom-[4.5rem] left-1/2 -translate-x-1/2 text-[11px] text-slate-300 bg-slate-900/90 border border-slate-700 px-3 py-1 rounded-full z-40 pointer-events-none">
@@ -869,6 +860,7 @@ export const ScoreControl: React.FC = () => {
               );
             }
           }}
+          waitForNextMatch={hasSeriesWinner(match)}
           onSave={hasSeriesWinner(match) ? handleConfirmSave : undefined}
           isSaving={isSavingResult}
           alreadySaved={resultSaved}
