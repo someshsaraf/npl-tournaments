@@ -29,7 +29,7 @@ import { sportSlug } from '../../data/sports';
 import { buildCustomTennisMatchState } from '../../utils/tennisCustomMatch';
 import { buildCustomMatchState } from '../../utils/customMatch';
 import { formatTennisStageLabel } from '../../utils/tennisMatchState';
-import { completedMatchStorageKey } from '../../utils/completedMatches';
+import { resetCompletedMatch } from '../../data/resetResult';
 import {
   compareFixtureTime,
   fixtureStageLabel,
@@ -116,7 +116,7 @@ export function LivePanel({
     const id = typeof live?.currentMatchId === 'string' ? live.currentMatchId.trim() : '';
     Promise.all([
       remove(ref(db, liveMatchPath(sport))),
-      id ? remove(ref(db, `completedMatches/${completedMatchStorageKey(id)}`)) : Promise.resolve()
+      id ? resetCompletedMatch(id, sport) : Promise.resolve()
     ]).catch((err: unknown) => {
       console.error('Failed to reset match:', err);
       setError('Could not reset the match — check your connection.');
@@ -168,6 +168,22 @@ export function LivePanel({
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not start match.');
     }
+  };
+
+  const played = useMemo(() => {
+    if (!published || !ctx) return [];
+    return published.fixtures
+      .filter((f) => fixtureStatus(ctx, f, live) === 'completed')
+      .sort(compareFixtureTime);
+  }, [published, ctx, live]);
+  const [resetMsg, setResetMsg] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
+  const resetPlayed = (f: TournamentFixture) => {
+    setResetMsg(null);
+    resetCompletedMatch(f.id, sport)
+      .then(() => setResetMsg({ tone: 'ok', text: 'Result deleted — the match is back in the list above and can be started again.' }))
+      .catch((err: unknown) =>
+        setResetMsg({ tone: 'error', text: err instanceof Error ? err.message : 'Could not reset the match — check your connection.' })
+      );
   };
 
   const queue = useMemo(() => {
@@ -298,6 +314,49 @@ export function LivePanel({
         )}
         {error ? <Notice tone="error">{error}</Notice> : null}
       </Panel>
+
+      {published && ctx && played.length > 0 ? (
+        <Panel
+          title="Played matches"
+          subtitle="Reset deletes a match's result (and clears it from court if it's still showing), so it goes back to the list above and can be started again from 0-0. Pool tables and brackets update straight away."
+        >
+          <ul className="divide-y divide-slate-800">
+            {played.map((f) => {
+              const a = resolveSide(ctx, f.sideA);
+              const b = resolveSide(ctx, f.sideB);
+              const cat = published.categories.find((c) => c.id === f.categoryId);
+              const r = resultFor(ctx, f.id);
+              const winner = r ? (r.winnerSide === 1 ? a.label : b.label) : '';
+              return (
+                <li key={f.id} className="flex flex-wrap items-center gap-3 py-2.5">
+                  <div className="w-28 shrink-0 text-xs font-mono text-slate-400">
+                    {f.date ? formatFixtureDate(f.date) : 'TBD'}
+                    <br />
+                    {f.time || '--:--'}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-lime-300/80">
+                      {cat ? categoryLabel(cat) : ''} · {fixtureStageLabel(ctx, f)}
+                    </p>
+                    <p className="text-sm truncate text-slate-100 font-semibold">
+                      {a.label} <span className="text-slate-500 font-normal">vs</span> {b.label}
+                    </p>
+                    {r ? (
+                      <p className="text-xs text-emerald-300/90">
+                        {winner} won {r.result}
+                      </p>
+                    ) : null}
+                  </div>
+                  <ConfirmBtn small onConfirm={() => resetPlayed(f)} confirmLabel="Delete result & allow restart?">
+                    <RotateCcw className="size-3" aria-hidden /> Reset
+                  </ConfirmBtn>
+                </li>
+              );
+            })}
+          </ul>
+          {resetMsg ? <Notice tone={resetMsg.tone}>{resetMsg.text}</Notice> : null}
+        </Panel>
+      ) : null}
 
       <AdHocMatch sport={sport} published={published} live={live} onStart={startMatch} />
       <CourtAdsPanel />

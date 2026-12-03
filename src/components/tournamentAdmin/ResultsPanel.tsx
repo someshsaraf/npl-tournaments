@@ -1,6 +1,7 @@
+import { resetCompletedMatch } from '../../data/resetResult';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ref, remove, set } from '../../lib/realtime';
+import { ref, set } from '../../lib/realtime';
 import { db } from '../../db';
 import type { CompletedMatch } from '../../data/tournamentData';
 import {
@@ -85,7 +86,7 @@ export function ResultsPanel({ t, ctx }: { t: Tournament; ctx: TournamentContext
                 row={r}
                 fixture={fixtureById.get(r.fixtureId) ?? null}
                 onSave={(next) => report(set(ref(db, `completedMatches/${completedMatchStorageKey(r.id)}`), toFirebaseWritable(next)), 'Result updated.')}
-                onDelete={() => report(remove(ref(db, `completedMatches/${completedMatchStorageKey(r.id)}`)), 'Result deleted.')}
+                onDelete={() => report(resetCompletedMatch(r.id, r.sport), 'Result deleted — the match can be started again from the Live tab.')}
               />
             ))}
           </ul>

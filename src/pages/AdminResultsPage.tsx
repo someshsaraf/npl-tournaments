@@ -1,3 +1,4 @@
+import { resetCompletedMatch } from '../data/resetResult';
 import { useEffect, useState } from 'react';
 import { isSafeMediaUrl } from '../utils/mediaUrl';
 import { ref, onValue, remove, set, get } from '../lib/realtime';
@@ -158,13 +159,12 @@ export default function AdminResultsPage() {
 
     const row = completedById[id];
     const label = row?.details || row?.result || id;
-    const ok = window.confirm(`Delete completed match?\n\n${label}\n\nThis cannot be undone.`);
+    const ok = window.confirm(`Delete completed match?\n\n${label}\n\nThe match can then be started again from the admin Live tab.`);
     if (!ok) return;
 
     setSaveError(null);
     try {
-      const storageKey = completedMatchStorageKey(id);
-      await remove(ref(db, `completedMatches/${storageKey}`));
+      await resetCompletedMatch(id, row.sport);
     } catch (err) {
       console.error('Failed to delete completed match:', err);
       setSaveError('Failed to delete completed match. Check connection and try again.');
