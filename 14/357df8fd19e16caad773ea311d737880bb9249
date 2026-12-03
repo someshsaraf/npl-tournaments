@@ -1,0 +1,27 @@
+src/pages/ScoreControl.tsx
+  s_817f7292661c84::t_eb777f09357150 871
+src/components/WinnerCelebration.tsx
+  s_817f7292661c84::t_56b9eb8d7b081a 144-146,159-161,177
+  s_817f7292661c84::t_eb777f09357150 4,341,351
+  s_817f7292661c84::t_d4310b979831e0 26-29,69-70,357,420,422,424-431,433-434
+src/pages/AdminTournamentPage.tsx
+  s_817f7292661c84::t_d4310b979831e0 2,36,55-60
+src/pages/AdminScorePage.tsx
+  s_817f7292661c84::t_eb777f09357150 906
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "14357df8fd19e16caad773ea311d737880bb9249",
+  "prompts": {},
+  "sessions": {
+    "s_817f7292661c84": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "74f2b191-ef87-4df8-b61c-05c66d09126e",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Somesh Saraf <somesh.saraf@gmail.com>"
+    }
+  }
+}
