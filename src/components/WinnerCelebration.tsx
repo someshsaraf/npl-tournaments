@@ -110,19 +110,24 @@ export function WinnerCelebration({
     ? finals
       ? 'clamp(1.35rem, 3.4vw, 2.25rem)'
       : 'clamp(1.25rem, 3.2vw, 2rem)'
-    : 'clamp(0.85rem, 2.5vw, 1.25rem)';
+    : minimal
+      ? 'clamp(1rem, min(2.6vw, 3.6dvh), 2.25rem)'
+      : 'clamp(0.85rem, 2.5vw, 1.25rem)';
   const nameSize = audience
     ? showBo3Games
       ? 'clamp(4.5rem, min(15vw, 22dvh), 11rem)'
       : 'clamp(5rem, min(16vw, 24dvh), 12rem)'
-    : showBo3Games
-      ? 'clamp(3.5rem, min(20vw, 26dvh), 12rem)'
-      : 'clamp(4rem, min(22vw, 32dvh), 14rem)';
+    : minimal
+      ? 'clamp(4rem, min(24vw, 34dvh), 22rem)'
+      : showBo3Games
+        ? 'clamp(3.5rem, min(20vw, 26dvh), 12rem)'
+        : 'clamp(4rem, min(22vw, 32dvh), 14rem)';
   // Long names and pairs are sized to fit: a pair ("A & B") goes on two
   // lines, one partner per line; a long single name may wrap to two. The
   // font is set by the longest line's width and by the height the lines
   // need, so the name, opponent, score and buttons all stay on screen.
-  const nameParts = pairLines(safeName);
+  // Short pairs ("Anand & Kshounis") stay on one line; long ones split at "&".
+  const nameParts = safeName.length > 18 ? pairLines(safeName) : [safeName];
   const nameLen = safeName.length;
   const longestWord = Math.max(4, ...safeName.split(/\s+/).map((w) => w.length));
   const longestLine =
@@ -132,9 +137,11 @@ export function WinnerCelebration({
         ? Math.max(longestWord, Math.ceil(nameLen / 2) + 1)
         : Math.max(4, nameLen);
   const nameLines = nameParts.length > 1 ? nameParts.length : nameLen > 12 ? 2 : 1;
-  const nameFit = `${((audience ? 88 : 86) / (longestLine * 0.6)).toFixed(2)}vw`;
-  const nameHeight =
-    nameLines === 1 ? (audience ? '24dvh' : '26dvh') : nameLines === 2 ? (audience ? '13dvh' : '10.5dvh') : audience ? '9dvh' : '7.5dvh';
+  const nameFit = `${((audience ? 88 : minimal ? 92 : 86) / (longestLine * 0.6)).toFixed(2)}vw`;
+  // The minimal screen (scorer) has no buttons, so the name and score get the room.
+  const nameHeight = minimal
+    ? nameLines === 1 ? '30dvh' : nameLines === 2 ? '17dvh' : '11dvh'
+    : nameLines === 1 ? (audience ? '24dvh' : '26dvh') : nameLines === 2 ? (audience ? '13dvh' : '10.5dvh') : audience ? '9dvh' : '7.5dvh';
   const fittedNameSize = `min(${nameSize}, ${nameFit}, ${nameHeight})`;
   // A two-line name takes room from the score.
   const fittedScoreSize =
@@ -142,7 +149,7 @@ export function WinnerCelebration({
       ? audience
         ? 'clamp(4.5rem, min(24vw, 22dvh), 14rem)'
         : minimal
-          ? 'min(clamp(4rem, 20vw, 12rem), 24dvh)'
+          ? 'min(clamp(4rem, 30vw, 26rem), 32dvh)'
           : 'min(clamp(3rem, 14vw, 9rem), 13dvh)'
       : null;
   // "DEF. Opponent": sized by its length too (up to two lines).
@@ -151,13 +158,15 @@ export function WinnerCelebration({
   const oppFit = `${((audience ? 80 : 86) / (oppPerLine * 0.58)).toFixed(2)}vw`;
   const opponentSize = audience
     ? `min(clamp(1.35rem, min(4.2vw, 5.5dvh), 2.5rem), ${oppFit})`
-    : showBo3Games
+    : minimal
+      ? `min(clamp(2rem, min(10vw, 16dvh), 9rem), ${oppFit}, ${oppChars > 18 ? '8dvh' : '14dvh'}, calc(${fittedNameSize} * 0.6))`
+      : showBo3Games
       ? `min(clamp(1.75rem, min(9vw, 12dvh), 5rem), ${oppFit}, ${oppChars > 18 ? '6dvh' : '12dvh'}, calc(${fittedNameSize} * 0.7))`
       : `min(clamp(2rem, min(10vw, 14dvh), 6rem), ${oppFit}, ${oppChars > 18 ? '6.5dvh' : '13dvh'}, calc(${fittedNameSize} * 0.7))`;
   const scoreSize = audience
     ? 'clamp(7rem, min(28vw, 34dvh), 16rem)'
     : minimal
-      ? 'min(clamp(4rem, 22vw, 14rem), 30dvh)'
+      ? 'min(clamp(4rem, 34vw, 32rem), 42dvh)'
       : 'min(clamp(3rem, 14vw, 9rem), 22dvh)';
   const gameScoreSize = audience
     ? 'clamp(3.75rem, min(16vw, 20dvh), 9rem)'
