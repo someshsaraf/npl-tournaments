@@ -321,8 +321,9 @@ export function LivePanel({
               const isLive = live?.currentMatchId === f.id;
               const ready = !!a.entry && !!b.entry;
               return (
-                <li key={f.id} className="flex flex-wrap items-center gap-3 py-2.5">
-                  <div className="w-28 shrink-0 text-xs font-mono text-slate-400">
+                <li key={f.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5">
+                  <div className="flex basis-full sm:basis-0 sm:flex-1 min-w-0 items-start gap-3">
+                  <div className="w-20 sm:w-28 shrink-0 text-xs font-mono text-slate-400">
                     {f.date ? formatFixtureDate(f.date) : 'TBD'}
                     <br />
                     {f.time || '--:--'}
@@ -332,10 +333,14 @@ export function LivePanel({
                     <p className="text-[10px] font-bold uppercase tracking-wider text-lime-300/80">
                       {cat ? categoryLabel(cat) : ''} · {fixtureStageLabel(ctx, f)}
                     </p>
-                    <p className={`text-sm truncate ${ready ? 'text-slate-100 font-semibold' : 'text-slate-500 italic'}`}>
-                      {a.label} <span className="text-slate-500 font-normal">vs</span> {b.label}
+                    <p className={`text-sm break-words ${ready ? 'text-slate-100 font-semibold' : 'text-slate-500 italic'}`}>
+                      <span className="block sm:inline">{a.label}</span>{' '}
+                      <span className="block sm:inline text-slate-500 font-normal text-xs sm:text-sm">vs</span>{' '}
+                      <span className="block sm:inline">{b.label}</span>
                     </p>
                   </div>
+                  </div>
+                  <div className="ml-auto flex shrink-0 gap-2">
                   {!isLive && ready ? (
                     <Btn small onClick={() => (walkoverFor === f.id ? setWalkoverFor(null) : openWalkover(f.id))}>
                       Walkover
@@ -354,6 +359,7 @@ export function LivePanel({
                       <Play className="size-3" aria-hidden /> Start
                     </Btn>
                   )}
+                  </div>
                   {walkoverFor === f.id ? (
                     <div className="basis-full space-y-2 rounded-lg border border-slate-700 bg-slate-900/70 p-3">
                       <p className="text-xs text-slate-400">
@@ -407,8 +413,9 @@ export function LivePanel({
               const r = resultFor(ctx, f.id);
               const winner = r ? (r.winnerSide === 1 ? a.label : b.label) : '';
               return (
-                <li key={f.id} className="flex flex-wrap items-center gap-3 py-2.5">
-                  <div className="w-28 shrink-0 text-xs font-mono text-slate-400">
+                <li key={f.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5">
+                  <div className="flex basis-full sm:basis-0 sm:flex-1 min-w-0 items-start gap-3">
+                  <div className="w-20 sm:w-28 shrink-0 text-xs font-mono text-slate-400">
                     {f.date ? formatFixtureDate(f.date) : 'TBD'}
                     <br />
                     {f.time || '--:--'}
@@ -417,8 +424,10 @@ export function LivePanel({
                     <p className="text-[10px] font-bold uppercase tracking-wider text-lime-300/80">
                       {cat ? categoryLabel(cat) : ''} · {fixtureStageLabel(ctx, f)}
                     </p>
-                    <p className="text-sm truncate text-slate-100 font-semibold">
-                      {a.label} <span className="text-slate-500 font-normal">vs</span> {b.label}
+                    <p className="text-sm break-words text-slate-100 font-semibold">
+                      <span className="block sm:inline">{a.label}</span>{' '}
+                      <span className="block sm:inline text-slate-500 font-normal text-xs sm:text-sm">vs</span>{' '}
+                      <span className="block sm:inline">{b.label}</span>
                     </p>
                     {r ? (
                       <p className="text-xs text-emerald-300/90">
@@ -426,9 +435,12 @@ export function LivePanel({
                       </p>
                     ) : null}
                   </div>
-                  <ConfirmBtn small onConfirm={() => resetPlayed(f)} confirmLabel="Delete result & allow restart?">
-                    <RotateCcw className="size-3" aria-hidden /> Reset
-                  </ConfirmBtn>
+                  </div>
+                  <div className="ml-auto shrink-0">
+                    <ConfirmBtn small onConfirm={() => resetPlayed(f)} confirmLabel="Delete result & allow restart?">
+                      <RotateCcw className="size-3" aria-hidden /> Reset
+                    </ConfirmBtn>
+                  </div>
                 </li>
               );
             })}
