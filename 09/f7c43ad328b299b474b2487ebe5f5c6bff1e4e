@@ -1,0 +1,37 @@
+deploy/npl
+  s_817f7292661c84::t_b85caed0541681 12,148-165
+  s_817f7292661c84::t_8f7699a811b3cf 166-168
+api/_lib/accessCode.ts
+  s_817f7292661c84::t_d1e3afaf7908f6 1,105-122
+  s_817f7292661c84::t_cf4cb04bcb29b0 123
+scripts/admin-link.mjs
+  s_817f7292661c84::t_690b62f9496506 1-30
+src/pages/AdminKeyPage.tsx
+  s_817f7292661c84::t_690b62f9496506 1-59
+Dockerfile
+  s_817f7292661c84::t_b85caed0541681 16
+api/auth.ts
+  s_817f7292661c84::t_d1e3afaf7908f6 23-24,33,113-135,202
+src/App.tsx
+  s_817f7292661c84::t_690b62f9496506 17,108
+src/utils/authClient.ts
+  s_817f7292661c84::t_690b62f9496506 38-42
+.env.example
+  s_817f7292661c84::t_9b6e1158afbece 15-18
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "09f7c43ad328b299b474b2487ebe5f5c6bff1e4e",
+  "prompts": {},
+  "sessions": {
+    "s_817f7292661c84": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "74f2b191-ef87-4df8-b61c-05c66d09126e",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Somesh Saraf <somesh.saraf@gmail.com>"
+    }
+  }
+}
