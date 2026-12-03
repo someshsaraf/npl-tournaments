@@ -211,6 +211,9 @@ export function LivePanel({
       .finally(() => setWalkoverBusy(false));
   };
 
+  // "Start a scheduled match" filter: one category, or all.
+  const [queueCat, setQueueCat] = useState('');
+
   const queue = useMemo(() => {
     if (!published || !ctx) return [];
     return published.fixtures
@@ -296,8 +299,22 @@ export function LivePanel({
         ) : queue.length === 0 ? (
           <p className="text-sm text-slate-500">Every scheduled match has a result.</p>
         ) : (
+          <>
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Show matches for category">
+            <Chip active={!queueCat} onClick={() => setQueueCat('')}>
+              All ({queue.length})
+            </Chip>
+            {published.categories
+              .map((c) => ({ c, n: queue.filter((f) => f.categoryId === c.id).length }))
+              .filter((x) => x.n > 0)
+              .map(({ c, n }) => (
+                <Chip key={c.id} active={queueCat === c.id} onClick={() => setQueueCat(c.id)}>
+                  {categoryLabel(c)} ({n})
+                </Chip>
+              ))}
+          </div>
           <ul className="divide-y divide-slate-800">
-            {queue.map((f) => {
+            {queue.filter((f) => !queueCat || f.categoryId === queueCat).map((f) => {
               const a = resolveSide(ctx, f.sideA);
               const b = resolveSide(ctx, f.sideB);
               const cat = published.categories.find((c) => c.id === f.categoryId);
@@ -371,6 +388,7 @@ export function LivePanel({
               );
             })}
           </ul>
+          </>
         )}
         {walkoverMsg ? <Notice tone={walkoverMsg.tone}>{walkoverMsg.text}</Notice> : null}
         {error ? <Notice tone="error">{error}</Notice> : null}
@@ -506,7 +524,17 @@ function AdHocMatch({
   const [matchType, setMatchType] = useState<TennisMatchType>('singles');
   const [maxPoints, setMaxPoints] = useState<MaxPoints>(21);
   const [bestOf, setBestOf] = useState<BestOf>(1);
+  const [categoryId, setCategoryId] = useState<string>('');
   const [error, setError] = useState<string | null>(null);
+  const categories = published?.categories ?? [];
+  const cat = categories.find((c) => c.id === categoryId) ?? null;
+
+  /** Picking a category sets singles / doubles to match it. */
+  const pickCategory = (id: string) => {
+    setCategoryId(id);
+    const c = categories.find((x) => x.id === id);
+    if (c && sport === 'tennis') setMatchType(matchTypeForFormat(c.format));
+  };
 
   const start = () => {
     try {
@@ -518,9 +546,10 @@ function AdHocMatch({
             sideB,
             tennisStage: stage,
             matchType,
-            category: `Friendly ${matchType === 'team' ? 'Team' : matchType === 'doubles' ? 'Doubles' : 'Singles'}`,
+            category: cat ? categoryLabel(cat) : `Friendly ${matchType === 'team' ? 'Team' : matchType === 'doubles' ? 'Doubles' : 'Singles'}`,
             stage: formatTennisStageLabel(stage),
-            ...(published ? { rules: published.rules[stageKey] } : {})
+            // The category's own scoring rules when it has them, else the tournament's.
+            ...(published ? { rules: rulesForCategory(published, cat, stageKey) } : {})
           })
         );
       } else {
@@ -530,7 +559,7 @@ function AdHocMatch({
             sideB,
             maxPoints,
             bestOf,
-            category: 'Friendly',
+            category: cat ? categoryLabel(cat) : 'Friendly',
             stage: 'Exhibition'
           })
         );
@@ -547,6 +576,21 @@ function AdHocMatch({
         <input value={sideA} onChange={(e) => setSideA(e.target.value)} maxLength={80} placeholder="Side A (e.g. Rahul & Priya)" className={inputCls} />
         <input value={sideB} onChange={(e) => setSideB(e.target.value)} maxLength={80} placeholder="Side B" className={inputCls} />
       </div>
+      {categories.length > 0 ? (
+        <div className="space-y-1.5">
+          <FieldLabel>Category</FieldLabel>
+          <div className="flex flex-wrap items-center gap-2">
+            <Chip active={!categoryId} onClick={() => setCategoryId('')}>
+              Friendly
+            </Chip>
+            {categories.map((c) => (
+              <Chip key={c.id} active={categoryId === c.id} onClick={() => pickCategory(c.id)}>
+                {categoryLabel(c)}
+              </Chip>
+            ))}
+          </div>
+        </div>
+      ) : null}
       <div className="flex flex-wrap items-center gap-2">
         {sport === 'tennis' ? (
           <>
