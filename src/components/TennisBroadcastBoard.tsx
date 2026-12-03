@@ -12,6 +12,8 @@ export interface BroadcastSide {
   nameText: string;
   /** Point text: "40", "Ad", "Deuce"… */
   point: string;
+  /** The name is a one-line edit box (admin desk): size it to fit on one line. */
+  singleLine?: boolean;
 }
 
 /**
@@ -89,10 +91,14 @@ export function TennisBroadcastBoard({
                   />
                 ) : null}
                 <div
-                  className="min-w-0 uppercase leading-[0.95] text-white line-clamp-2 break-words"
-                  style={{ ...DISPLAY, fontSize: nameSize(s.nameText, size), letterSpacing: '0.02em' }}
+                  className="min-w-0 flex-1 uppercase leading-[0.95] text-white line-clamp-2 break-words"
+                  style={{ ...DISPLAY, fontSize: nameSize(s.nameText, size, s.singleLine), letterSpacing: '0.02em' }}
                 >
-                  {s.name}
+                  {typeof s.name === 'string' ? pairLines(s.name).map((line, i) => (
+                    <span key={i} className="block">
+                      {line}
+                    </span>
+                  )) : s.name}
                 </div>
               </div>
               <div className="flex items-center gap-[1vw] flex-wrap">
@@ -191,11 +197,23 @@ export function TennisBroadcastBoard({
 }
 
 /** Long names and pairs step down so they fit in two lines beside the score. */
-function nameSize(name: string, size: 'md' | 'lg'): string {
+function nameSize(name: string, size: 'md' | 'lg', singleLine = false): string {
   const n = (name || '').length;
+  if (singleLine) {
+    // One line in roughly half the screen width.
+    const fit = 50 / (Math.max(6, n) * 0.42);
+    return `clamp(1.4rem, min(${Math.min(size === 'lg' ? 10 : 9, fit).toFixed(2)}vw, ${size === 'lg' ? 14 : 12}dvh), 12rem)`;
+  }
   const longest = Math.max(4, ...(name || '').split(/\s+/).map((w) => w.length));
-  const base = size === 'lg' ? 7.2 : 6.2;
-  const byLength = n <= 14 ? base : n <= 22 ? base * 0.8 : base * 0.64;
-  const byWord = 60 / (longest * 0.5);
-  return `clamp(1.6rem, min(${Math.min(byLength, byWord).toFixed(2)}vw, ${size === 'lg' ? 11 : 9}dvh), 9rem)`;
+  // Bebas Neue is narrow (~0.42em per capital), so names can run large.
+  const base = size === 'lg' ? 10 : 9;
+  const byLength = n <= 14 ? base : n <= 22 ? base * 0.82 : base * 0.66;
+  const byWord = 58 / (longest * 0.42);
+  return `clamp(1.9rem, min(${Math.min(byLength, byWord).toFixed(2)}vw, ${size === 'lg' ? 14 : 12}dvh), 12rem)`;
+}
+
+/** "A & B" → ["A", "& B"], so a pair breaks between partners; a single name stays whole. */
+function pairLines(name: string): string[] {
+  const parts = name.split(/\s+&\s+/).filter(Boolean);
+  return parts.length > 1 ? parts.map((p, i) => (i === 0 ? p : `& ${p}`)) : [name];
 }

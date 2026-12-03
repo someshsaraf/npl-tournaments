@@ -205,6 +205,18 @@ export const AdminScorePage: React.FC = () => {
     });
   }, [match]);
 
+  // A new match started from the admin Live page (or the match was reset):
+  // drop the previous winner screen and show the new match at 0-0.
+  useEffect(() => {
+    if (!celebration?.seriesOver || hasSeriesWinner(match)) return;
+    promptedKeyRef.current = null;
+    autoSavedKeyRef.current = null;
+    setPendingSaveMatch(null);
+    setCelebration(null);
+    setResultSaved(false);
+    setSaveMessage(null);
+  }, [match, celebration]);
+
   const updateMatchState = (next: MatchState) => {
     setMatch(next);
     set(ref(db, liveMatchPath(sport)), next).catch((err) => {
@@ -550,7 +562,8 @@ export const AdminScorePage: React.FC = () => {
         ) : null}
       </div>
 
-      {/* Status + controls strip */}
+      {/* Status + controls strip (tennis: only after the match — during play the category sits in the strip below) */}
+      {!isTennis || seriesOver ? (
       <header
         className={`shrink-0 grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-3 border-b border-slate-800 ${isTennis ? '' : 'bg-slate-950'}`}
         style={{
@@ -638,10 +651,16 @@ export const AdminScorePage: React.FC = () => {
           {!isBo3 && !isTennis ? scorerOptionButtons : null}
         </div>
       </header>
+      ) : null}
 
       {isTennis ? (
-        <div className="shrink-0 flex items-center gap-2 px-2 py-1 border-b border-slate-800/80 bg-slate-950">
-          <TennisScoreDisplay match={match} size="sm" className="flex-1 min-w-0 py-0" trailing={scorerOptionButtons} />
+        <div className="shrink-0 flex items-center flex-wrap gap-x-2 gap-y-1 px-2 py-1 border-b border-slate-800/80 bg-slate-950">
+          {match.category ? (
+            <span className="shrink-0 max-w-[40%] truncate text-[10px] sm:text-xs font-black uppercase tracking-wider text-white/85">
+              {match.category} <span className="text-white/40">·</span>
+            </span>
+          ) : null}
+          <TennisScoreDisplay match={match} size="sm" className="flex-1 min-w-0 py-0 flex-wrap gap-y-1" trailing={scorerOptionButtons} />
         </div>
       ) : isBo3 ? (
         <div className="shrink-0 flex items-center gap-2 px-2 py-1 border-b border-slate-800/80 bg-slate-950">
@@ -665,7 +684,7 @@ export const AdminScorePage: React.FC = () => {
                   style={{ font: 'inherit', letterSpacing: 'inherit' }}
                   aria-label="Edit player 1 name"
                 />
-              ), nameText: name1, point: String(tennisDisplay1) },
+              ), nameText: name1, point: String(tennisDisplay1), singleLine: true },
             { name: (
                 <input
                   type="text"
@@ -677,7 +696,7 @@ export const AdminScorePage: React.FC = () => {
                   style={{ font: 'inherit', letterSpacing: 'inherit' }}
                   aria-label="Edit player 2 name"
                 />
-              ), nameText: name2, point: String(tennisDisplay2) }
+              ), nameText: name2, point: String(tennisDisplay2), singleLine: true }
           ]}
           server={currentServer === 2 ? 2 : 1}
           showServing={!seriesOver}
@@ -883,6 +902,7 @@ export const AdminScorePage: React.FC = () => {
               );
             }
           }}
+          waitForNextMatch={hasSeriesWinner(match)}
           onSave={hasSeriesWinner(match) ? handleConfirmSave : undefined}
           isSaving={isSavingResult}
           alreadySaved={resultSaved}

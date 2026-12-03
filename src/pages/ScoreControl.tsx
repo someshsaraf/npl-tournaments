@@ -563,7 +563,8 @@ export const ScoreControl: React.FC = () => {
         ) : null}
       </div>
 
-      {/* Status + controls strip */}
+      {/* Status + controls strip (tennis: only after the match — during play the category sits in the strip below) */}
+      {!isTennis || seriesOver ? (
       <header
         className={`shrink-0 grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-3 border-b border-slate-800 ${isTennis ? '' : 'bg-slate-950'}`}
         style={{
@@ -649,10 +650,16 @@ export const ScoreControl: React.FC = () => {
           {!isBo3 && !isTennis ? scorerOptionButtons : null}
         </div>
       </header>
+      ) : null}
 
       {isTennis ? (
-        <div className="shrink-0 flex items-center gap-2 px-2 py-1 border-b border-slate-800/80 bg-black/20">
-          <TennisScoreDisplay match={match} size="sm" className="flex-1 min-w-0 py-0" trailing={scorerOptionButtons} />
+        <div className="shrink-0 flex items-center flex-wrap gap-x-2 gap-y-1 px-2 py-1 border-b border-slate-800/80 bg-black/20">
+          {match.category ? (
+            <span className="shrink-0 max-w-[40%] truncate text-[10px] sm:text-xs font-black uppercase tracking-wider text-white/85">
+              {match.category} <span className="text-white/40">·</span>
+            </span>
+          ) : null}
+          <TennisScoreDisplay match={match} size="sm" className="flex-1 min-w-0 py-0 flex-wrap gap-y-1" trailing={scorerOptionButtons} />
         </div>
       ) : isBo3 ? (
         <div className="shrink-0 flex items-center gap-2 px-2 py-1 border-b border-slate-800/80 bg-slate-950">
