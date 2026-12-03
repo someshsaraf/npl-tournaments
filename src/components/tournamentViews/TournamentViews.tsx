@@ -507,7 +507,8 @@ export function TournamentRulesView({ ctx }: { ctx: TournamentContext }) {
         {t.sport === 'tennis' ? (
           <p className="text-xs text-slate-500 border-t border-line pt-3">
             "First to 4" means at 3-3 in games, whoever wins the next game wins the match. A golden point is
-            sudden death: whoever wins that point wins the game.
+            sudden death: whoever wins that point wins the game. Deuces are counted from the first time the score comes
+            back to 40-40 after an advantage — the first 40-40 of a game doesn't count.
           </p>
         ) : null}
       </section>

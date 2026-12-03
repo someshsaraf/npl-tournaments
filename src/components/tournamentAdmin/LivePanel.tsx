@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { onValue, ref, set } from '../../lib/realtime';
-import { ExternalLink, Play } from 'lucide-react';
+import { onValue, ref, remove, set } from '../../lib/realtime';
+import { ExternalLink, Play, Square } from 'lucide-react';
 import { db, liveMatchPath, liveScoreDelayPath, youtubeLiveUrlPath } from '../../db';
 import {
   BEST_OF_OPTIONS,
@@ -36,11 +36,13 @@ import {
   fixtureStatus,
   formatFixtureDate,
   resolveSide,
+  resultFor,
   type TournamentContext
 } from '../../utils/tournament';
 import { delayMsToSeconds, delaySecondsToMs, parseLiveScoreDelayMs } from '../../utils/liveScoreDelay';
 import { isValidYouTubeLiveUrl } from '../../utils/youtube';
 import { isMatchOnCourt } from '../../hooks/useSportLiveMatch';
+import { hasSeriesWinner } from '../../utils/matchState';
 import { useScoreDaypartAdsAdmin } from '../../hooks/useScoreDaypartAds';
 import { LiveScoreBug } from '../tournament/LiveView';
 import { Btn, Chip, ConfirmBtn, FieldLabel, Notice, Panel, inputCls } from './ui';
@@ -91,6 +93,21 @@ export function LivePanel({
         setError('Could not start the match — check your connection.');
       });
   };
+
+  /**
+   * Stop: take the match off court without a result. Clearing the live match
+   * puts the court scoreboard, scorer and score desk back on "waiting for the
+   * next match", and the fixture goes back to the queue to start again later.
+   */
+  const stopMatch = () => {
+    setError(null);
+    remove(ref(db, liveMatchPath(sport))).catch((err: unknown) => {
+      console.error('Failed to stop match:', err);
+      setError('Could not stop the match — check your connection.');
+    });
+  };
+  const finished = hasSeriesWinner(live);
+  const resultSaved = !!live && !!ctx && !!live.currentMatchId && !!resultFor(ctx, live.currentMatchId);
 
   const startFixture = (f: TournamentFixture) => {
     if (!published || !ctx) return;
@@ -180,9 +197,28 @@ export function LivePanel({
               <p className="text-xs text-slate-400">
                 {live.category} · {live.stage} {onCourt ? '' : '(not started / finished)'}
               </p>
-              <Btn tone="primary" onClick={() => navigate(deskPath)}>
-                Open score desk
-              </Btn>
+              <div className="flex flex-wrap gap-2">
+                <Btn tone="primary" onClick={() => navigate(deskPath)}>
+                  Open score desk
+                </Btn>
+                {finished ? (
+                  <ConfirmBtn
+                    onConfirm={stopMatch}
+                    confirmLabel={resultSaved ? 'Clear the court?' : 'Result not saved — clear anyway?'}
+                  >
+                    <Square className="size-3" aria-hidden /> Clear court
+                  </ConfirmBtn>
+                ) : (
+                  <ConfirmBtn onConfirm={stopMatch} confirmLabel="Stop — score won't be saved?">
+                    <Square className="size-3" aria-hidden /> Stop match
+                  </ConfirmBtn>
+                )}
+              </div>
+              <p className="max-w-sm text-[11px] text-slate-500">
+                {finished
+                  ? 'Clears the winner screen; the court screens wait for the next match.'
+                  : 'Stops this match without a result. The court screens wait for the next match, and it goes back to the list below to start again later (from 0-0).'}
+              </p>
             </div>
           </div>
         ) : (

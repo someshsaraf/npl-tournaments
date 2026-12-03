@@ -369,6 +369,8 @@ export const StreamOverlay: React.FC = () => {
    * First snapshot applies immediately; later snapshots lag by LIVE_SCORE_DELAY_MS.
    */
   const [scoreMatch, setScoreMatch] = useState<MatchState | null>(null);
+  /** The live match node is empty (stopped / cleared): no score bug. */
+  const [courtCleared, setCourtCleared] = useState(false);
   const [settingsYoutubeUrl, setSettingsYoutubeUrl] = useState('');
   const [heldResult, setHeldResult] = useState<HeldResult | null>(null);
   const [latestCompleted, setLatestCompleted] = useState<HeldResult | null>(null);
@@ -510,7 +512,12 @@ export const StreamOverlay: React.FC = () => {
     const matchRef = ref(db, liveMatchPath(sport));
     const unsubscribe = onValue(matchRef, (snapshot) => {
       const data = snapshot.val();
-      if (!data || typeof data !== 'object') return;
+      if (!data || typeof data !== 'object') {
+        // Match stopped / court cleared from admin: hide the score bug.
+        setCourtCleared(true);
+        return;
+      }
+      setCourtCleared(false);
       const next = normalizeMatchState(data);
       setLiveMatch(next);
       liveUpdateCountRef.current += 1;
@@ -1060,7 +1067,7 @@ export const StreamOverlay: React.FC = () => {
   const label1 = shortName(display.player1 || display.teamA, nameBudget);
   const label2 = shortName(display.player2 || display.teamB, nameBudget);
 
-  const scoreBug = !scoreReady ? (
+  const scoreBug = courtCleared ? null : !scoreReady ? (
     <div
       className="pointer-events-auto font-sans rounded-lg bg-black/85 border border-white/25 px-3 py-2 shadow-lg"
       role="status"

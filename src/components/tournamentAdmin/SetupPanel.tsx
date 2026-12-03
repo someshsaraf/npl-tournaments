@@ -136,7 +136,7 @@ export function SetupPanel({
         <>
           <Panel
             title="Scoring rules"
-            subtitle="Used by every category without its own rules (see Category rules below). Applied when a match is started from the schedule. Golden point = at that deuce, the next point wins the game."
+            subtitle="Used by every category without its own rules (see Category rules below). Applied when a match is started from the schedule. Golden point = at that deuce, the next point wins the game. Deuces are counted from the first return to 40-40 after an advantage (the first 40-40 of a game isn't counted)."
           >
             <TennisRulesTable rules={t.rules} onChange={(rules) => onChange({ ...t, rules })} />
           </Panel>

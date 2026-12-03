@@ -53,7 +53,8 @@ export function isTennisMatchType(value: unknown): value is TennisMatchType {
  * - `set`: a regular set — `gamesTarget` games with a 2-game margin, and a
  *   tiebreak at gamesTarget-all when `tiebreak` is on.
  * `goldenDeuce` = which deuce makes the next point sudden death (3 = third
- * deuce); 0 keeps classic advantage play forever. (0, not null: the data
+ * deuce, counted as returns to 40-40 after an advantage — the first 40-40
+ * of a game isn't counted); 0 keeps classic advantage play forever. (0, not null: the data
  * store drops nulls, which would bring the default back on reload.)
  */
 export interface TennisRules {

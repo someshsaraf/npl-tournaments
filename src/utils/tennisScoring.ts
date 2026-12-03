@@ -85,11 +85,21 @@ function resolveTennis(match: MatchState): TennisMatchState {
   return match.tennis ?? buildInitialTennisState('qualifier', 'singles');
 }
 
+/**
+ * Deuces as the house counts them: the first 40-40 of a game doesn't count;
+ * deuce #1 is the first time the score comes back to 40-40 after an
+ * advantage, #2 the next, and so on. (`deuceCount` stores every 40-40,
+ * including the first.)
+ */
+export function countedDeuces(t: Pick<TennisMatchState, 'deuceCount'>): number {
+  return Math.max(0, t.deuceCount - 1);
+}
+
 /** At deuce right now, and this deuce is the golden one → the next point decides the game. */
 function isGoldenNow(t: TennisMatchState): boolean {
   if (t.isTiebreak || !t.rules.goldenDeuce) return false;
   const atDeuce = t.points1 >= 3 && t.points1 === t.points2;
-  return atDeuce && t.deuceCount >= t.rules.goldenDeuce;
+  return atDeuce && countedDeuces(t) >= t.rules.goldenDeuce;
 }
 
 /**
@@ -367,14 +377,14 @@ export function isTennisTiebreak(match: MatchState | null | undefined): boolean 
 }
 
 /**
- * "DEUCE 2 of 3" while counting towards the golden point ("DEUCE" when the
- * match plays advantage). The first 40-40 of a game is deuce 1.
+ * "DEUCE #2 of 3" while counting towards the golden point. The first 40-40
+ * of a game is just "DEUCE" (not counted — see countedDeuces).
  */
 export function tennisDeuceLabel(match: MatchState | null | undefined): string {
   const t = match?.tennis;
   if (!t) return 'DEUCE';
-  const n = Math.max(1, t.deuceCount);
-  return t.rules.goldenDeuce ? `DEUCE ${n} of ${t.rules.goldenDeuce}` : 'DEUCE';
+  const n = countedDeuces(t);
+  return t.rules.goldenDeuce && n > 0 ? `DEUCE #${n} of ${t.rules.goldenDeuce}` : 'DEUCE';
 }
 
 /** True right now if the *next* point is sudden death (the rules' golden deuce). */
