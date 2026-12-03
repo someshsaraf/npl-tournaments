@@ -9,7 +9,8 @@
 #   ./deploy/npl backups       list backups
 #   ./deploy/npl restore FILE  restore a backup (current data is kept aside)
 #   ./deploy/npl admin-code    generate a NEW admin code (old one stops working)
-#   ./deploy/npl admin-link    generate a NEW private staff link (old link stops working)
+#   ./deploy/npl admin-link    generate a NEW private staff link (old link stops working);
+#                              or: admin-link "four words you pick"
 #   ./deploy/npl import FILE [--download-gallery] [--replace]
 #                              load a Firebase Realtime Database JSON export
 #   ./deploy/npl restart | stop
@@ -150,7 +151,7 @@ case "$cmd" in
     # Writes only the key's hash into .env; running it again revokes the old link.
     ensure_data_dir
     compose build npl >/dev/null
-    out="$(compose run --rm --no-deps -T npl node scripts/admin-link.mjs --generate)"
+    out="$(compose run --rm --no-deps -T npl node scripts/admin-link.mjs "${1:---generate}")"
     link="$(printf '%s\n' "$out" | grep -o 'https://[^ ]*/admin/key#[^ ]*')"
     line="$(printf '%s\n' "$out" | grep '^ADMIN_LINK_HASH=')"
     [ -n "$link" ] && [ -n "$line" ] || { echo "Could not generate a staff link:" >&2; echo "$out" >&2; exit 1; }
