@@ -44,6 +44,8 @@ import {
   tennisMatchPoint
 } from '../utils/tennisScoring';
 import { TennisPointText } from '../components/TennisPointText';
+import { TennisCourtSide, TennisNet } from '../components/TennisCourtSide';
+import { COURT } from '../utils/tennisCourtTheme';
 import { goldenPointFontSize } from '../utils/tennisScoring';
 import {
   formatTennisGameLogLine,
@@ -325,10 +327,11 @@ export const LiveScoreboard: React.FC = () => {
   return (
     <div
       ref={rootRef}
-      className={`bg-slate-950 text-slate-100 font-sans overflow-hidden flex flex-col ${
+      className={`${isTennis ? '' : 'bg-slate-950'} text-slate-100 font-sans overflow-hidden flex flex-col ${
         cssImmersive ? 'npl-live-immersive' : ''
       }`}
       style={{
+        ...(isTennis ? { background: COURT.chrome } : {}),
         position: 'fixed',
         inset: 0,
         width: '100vw',
@@ -343,7 +346,7 @@ export const LiveScoreboard: React.FC = () => {
     >
       {/* Brand — compact so scores dominate */}
       <div
-        className={`shrink-0 flex flex-col items-center border-b bg-slate-950 ${
+        className={`shrink-0 flex flex-col items-center border-b ${isTennis ? 'bg-transparent' : 'bg-slate-950'} ${
           isFinal ? 'border-amber-500/40' : 'border-slate-800/80'
         }`}
         style={{
@@ -367,7 +370,7 @@ export const LiveScoreboard: React.FC = () => {
 
       {/* Match meta strip */}
       <header
-        className={`shrink-0 grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-3 border-b bg-slate-950 ${
+        className={`shrink-0 grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-3 border-b ${isTennis ? 'bg-transparent' : 'bg-slate-950'} ${
           isFinal ? 'border-amber-500/35' : 'border-slate-800'
         }`}
         style={{
@@ -379,7 +382,7 @@ export const LiveScoreboard: React.FC = () => {
         <div className="min-w-0 overflow-hidden text-left">
           <span
             className={`text-sm sm:text-base md:text-lg font-bold tracking-wider uppercase truncate block ${
-              isFinal ? 'text-amber-300' : 'text-indigo-400'
+              isFinal ? 'text-amber-300' : isTennis ? 'text-white' : 'text-indigo-400'
             }`}
           >
             {match.category}
@@ -537,7 +540,7 @@ export const LiveScoreboard: React.FC = () => {
         <TennisScoreDisplay
           match={match}
           size="lg"
-          className={`shrink-0 py-1.5 px-3 border-b bg-slate-950 justify-center ${
+          className={`shrink-0 py-1.5 px-3 border-b bg-black/20 justify-center ${
             isFinal ? 'border-amber-500/30' : 'border-slate-800/80'
           }`}
         />
@@ -554,7 +557,7 @@ export const LiveScoreboard: React.FC = () => {
       {/* After a win: winner-first hierarchy. During play: split live scores. */}
       {showWinnerTakeover ? (
         <main
-          className="flex-1 min-h-0 flex flex-col items-center justify-center gap-3 sm:gap-5 px-4 text-center bg-slate-950"
+          className={`flex-1 min-h-0 flex flex-col items-center justify-center gap-3 sm:gap-5 px-4 text-center ${isTennis ? '' : 'bg-slate-950'}`}
           aria-live="polite"
         >
           <p
@@ -664,6 +667,40 @@ export const LiveScoreboard: React.FC = () => {
             </span>
             {opponentLabel}
           </p>
+        </main>
+      ) : isTennis ? (
+        <main className="flex-1 min-h-0 grid grid-cols-2 relative">
+          {([1, 2] as const).map((side) => {
+            const serving = showServing && activeServer === side;
+            return (
+              <TennisCourtSide
+                key={side}
+                match={match}
+                side={side}
+                name={side === 1 ? name1 : name2}
+                team={side === 1 ? team1 : team2}
+                serving={serving}
+                size="lg"
+                nameFontSize={nameFontSize(side === 1 ? name1 : name2)}
+                pointFontSize={
+                  goldenActive
+                    ? goldenPointFontSize(40, 24)
+                    : fitScore(String(side === 1 ? tennisDisplay1 : tennisDisplay2), 'clamp(5rem, min(34vw, 50dvh), 30rem)')
+                }
+                topSlot={serving ? <ServingBadge size="lg" /> : null}
+                cornerSlot={
+                  serving ? (
+                    <span className="p-1.5 rounded-xl bg-black/30 ring-2 ring-[#e4ff3a]/70" title="Serving">
+                      <ServeRacket active size={36} title="Serving" />
+                    </span>
+                  ) : null
+                }
+              >
+                <TennisPointText match={match} text={String(side === 1 ? tennisDisplay1 : tennisDisplay2)} />
+              </TennisCourtSide>
+            );
+          })}
+          <TennisNet />
         </main>
       ) : (
       <main className="flex-1 min-h-0 grid grid-cols-2 relative">

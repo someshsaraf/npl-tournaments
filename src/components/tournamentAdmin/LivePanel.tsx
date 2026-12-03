@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { onValue, ref, remove, set } from '../../lib/realtime';
-import { ExternalLink, Play, Square } from 'lucide-react';
+import { ExternalLink, Play, RotateCcw, Square } from 'lucide-react';
 import { db, liveMatchPath, liveScoreDelayPath, youtubeLiveUrlPath } from '../../db';
 import {
   BEST_OF_OPTIONS,
@@ -29,6 +29,7 @@ import { sportSlug } from '../../data/sports';
 import { buildCustomTennisMatchState } from '../../utils/tennisCustomMatch';
 import { buildCustomMatchState } from '../../utils/customMatch';
 import { formatTennisStageLabel } from '../../utils/tennisMatchState';
+import { completedMatchStorageKey } from '../../utils/completedMatches';
 import {
   compareFixtureTime,
   fixtureStageLabel,
@@ -104,6 +105,21 @@ export function LivePanel({
     remove(ref(db, liveMatchPath(sport))).catch((err: unknown) => {
       console.error('Failed to stop match:', err);
       setError('Could not stop the match — check your connection.');
+    });
+  };
+  /**
+   * Reset (for testing / a match that must be replayed): clear the court AND
+   * delete this match's saved result, so it goes back to the queue as unplayed.
+   */
+  const resetMatch = () => {
+    setError(null);
+    const id = typeof live?.currentMatchId === 'string' ? live.currentMatchId.trim() : '';
+    Promise.all([
+      remove(ref(db, liveMatchPath(sport))),
+      id ? remove(ref(db, `completedMatches/${completedMatchStorageKey(id)}`)) : Promise.resolve()
+    ]).catch((err: unknown) => {
+      console.error('Failed to reset match:', err);
+      setError('Could not reset the match — check your connection.');
     });
   };
   const finished = hasSeriesWinner(live);
@@ -213,11 +229,15 @@ export function LivePanel({
                     <Square className="size-3" aria-hidden /> Stop match
                   </ConfirmBtn>
                 )}
+                <ConfirmBtn onConfirm={resetMatch} confirmLabel="Reset — clears court + deletes result?">
+                  <RotateCcw className="size-3" aria-hidden /> Reset match
+                </ConfirmBtn>
               </div>
               <p className="max-w-sm text-[11px] text-slate-500">
                 {finished
                   ? 'Clears the winner screen; the court screens wait for the next match.'
-                  : 'Stops this match without a result. The court screens wait for the next match, and it goes back to the list below to start again later (from 0-0).'}
+                  : 'Stops this match without a result. The court screens wait for the next match, and it goes back to the list below to start again later (from 0-0).'}{' '}
+                Reset match also deletes this match's saved result, so it can be played again from scratch.
               </p>
             </div>
           </div>

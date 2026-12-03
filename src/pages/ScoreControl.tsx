@@ -40,6 +40,8 @@ import {
   isTennisGoldenPointActive
 } from '../utils/tennisScoring';
 import { TennisPointText } from '../components/TennisPointText';
+import { TennisCourtSide, TennisNet } from '../components/TennisCourtSide';
+import { COURT } from '../utils/tennisCourtTheme';
 import { goldenPointFontSize } from '../utils/tennisScoring';
 import { formatTennisGameLogLine, formatTennisGamesLabel, formatTennisStageLabel } from '../utils/tennisMatchState';
 import {
@@ -520,8 +522,9 @@ export const ScoreControl: React.FC = () => {
 
   return (
     <div
-      className="bg-slate-950 text-slate-100 font-sans overflow-hidden flex flex-col"
+      className={`${isTennis ? '' : 'bg-slate-950'} text-slate-100 font-sans overflow-hidden flex flex-col`}
       style={{
+        ...(isTennis ? { background: COURT.chrome } : {}),
         position: 'fixed',
         inset: 0,
         width: '100vw',
@@ -531,7 +534,7 @@ export const ScoreControl: React.FC = () => {
     >
       {/* Brand banner — centered top */}
       <div
-        className="shrink-0 flex flex-col items-center gap-1.5 border-b border-slate-800/80 bg-slate-950 px-3"
+        className={`shrink-0 flex flex-col items-center gap-1.5 border-b border-slate-800/80 px-3 ${isTennis ? '' : 'bg-slate-950'}`}
         style={{
           paddingTop: 'max(0.5rem, env(safe-area-inset-top))',
           paddingBottom: '0.45rem'
@@ -550,7 +553,7 @@ export const ScoreControl: React.FC = () => {
 
       {/* Status + controls strip */}
       <header
-        className="shrink-0 grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-3 border-b border-slate-800 bg-slate-950"
+        className={`shrink-0 grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-3 border-b border-slate-800 ${isTennis ? '' : 'bg-slate-950'}`}
         style={{
           paddingTop: '0.35rem',
           paddingBottom: '0.35rem',
@@ -636,7 +639,7 @@ export const ScoreControl: React.FC = () => {
       </header>
 
       {isTennis ? (
-        <div className="shrink-0 flex items-center gap-2 px-2 py-1 border-b border-slate-800/80 bg-slate-950">
+        <div className="shrink-0 flex items-center gap-2 px-2 py-1 border-b border-slate-800/80 bg-black/20">
           <TennisScoreDisplay match={match} size="sm" className="flex-1 min-w-0 py-0" trailing={scorerOptionButtons} />
         </div>
       ) : isBo3 ? (
@@ -646,112 +649,151 @@ export const ScoreControl: React.FC = () => {
       ) : null}
 
       {/* Score stage — fills all remaining viewport */}
+      {isTennis ? (
+        <main className="flex-1 min-h-0 grid grid-cols-2 relative">
+          {([1, 2] as const).map((side) => (
+            <TennisCourtSide
+              key={side}
+              match={match}
+              side={side}
+              name={side === 1 ? name1 : name2}
+              serving={currentServer === side && !seriesOver}
+              nameFontSize={scorerNameSize(side === 1 ? name1 : name2)}
+              pointFontSize={
+                goldenActive
+                  ? goldenPointFontSize(40, 20)
+                  : fitScore(String(side === 1 ? tennisDisplay1 : tennisDisplay2), 'clamp(5rem, min(34vw, 46dvh), 28rem)')
+              }
+              cornerSlot={
+                currentServer === side ? (
+                  <span className="shrink-0 p-1.5 rounded-xl bg-black/30 ring-2 ring-[#e4ff3a]/70" title="Serving">
+                    <ServeRacket active size={36} title="Serving" />
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => handleSetServer(side)}
+                    title="Set this side as server"
+                    className="shrink-0 text-[10px] sm:text-xs font-bold px-2.5 py-1.5 rounded-lg bg-black/30 text-white/85 border border-white/25 active:scale-95"
+                  >
+                    SET SERVE
+                  </button>
+                )
+              }
+            >
+              <TennisPointText match={match} text={String(side === 1 ? tennisDisplay1 : tennisDisplay2)} />
+            </TennisCourtSide>
+          ))}
+          <TennisNet />
+        </main>
+      ) : (
       <main className="flex-1 min-h-0 grid grid-cols-2 relative">
-        {/* Left */}
-        <section
-          className="flex flex-col min-h-0 min-w-0"
-          style={{
-            background: currentServer === 1
-              ? 'linear-gradient(180deg, rgba(67,56,202,0.35) 0%, rgba(2,6,23,1) 55%)'
-              : 'rgba(2,6,23,1)',
-            borderRight: '1px solid rgba(51,65,85,0.6)'
-          }}
-        >
-          <div className="relative shrink-0 px-3 pt-3 flex flex-col items-center gap-2 text-center">
-            <p
-              className="w-full font-black text-white leading-[1.05] line-clamp-2 break-words px-1 sm:px-16"
-              style={{ fontSize: scorerNameSize(name1) }}
-            >
-              {name1}
-            </p>
-            <div className="order-first flex justify-center sm:order-none sm:absolute sm:right-2 sm:top-2">
-            {currentServer === 1 ? (
-              <span
-                className="shrink-0 p-1.5 rounded-xl bg-emerald-500/25 ring-2 ring-emerald-400/70"
-                title="Serving"
+          {/* Left */}
+          <section
+            className="flex flex-col min-h-0 min-w-0"
+            style={{
+              background: currentServer === 1
+                ? 'linear-gradient(180deg, rgba(67,56,202,0.35) 0%, rgba(2,6,23,1) 55%)'
+                : 'rgba(2,6,23,1)',
+              borderRight: '1px solid rgba(51,65,85,0.6)'
+            }}
+          >
+            <div className="relative shrink-0 px-3 pt-3 flex flex-col items-center gap-2 text-center">
+              <p
+                className="w-full font-black text-white leading-[1.05] line-clamp-2 break-words px-1 sm:px-16"
+                style={{ fontSize: scorerNameSize(name1) }}
               >
-                <ServeRacket active size={36} title="Serving" />
-              </span>
-            ) : (
-              <button
-                type="button"
-                onClick={() => handleSetServer(1)}
-                title="Set this side as server"
-                className="shrink-0 text-[10px] sm:text-xs font-bold px-2.5 py-1.5 rounded-lg bg-slate-800 text-slate-300 border border-slate-700 active:scale-95"
-              >
-                SET SERVE
-              </button>
-            )}
+                {name1}
+              </p>
+              <div className="order-first flex justify-center sm:order-none sm:absolute sm:right-2 sm:top-2">
+              {currentServer === 1 ? (
+                <span
+                  className="shrink-0 p-1.5 rounded-xl bg-emerald-500/25 ring-2 ring-emerald-400/70"
+                  title="Serving"
+                >
+                  <ServeRacket active size={36} title="Serving" />
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => handleSetServer(1)}
+                  title="Set this side as server"
+                  className="shrink-0 text-[10px] sm:text-xs font-bold px-2.5 py-1.5 rounded-lg bg-slate-800 text-slate-300 border border-slate-700 active:scale-95"
+                >
+                  SET SERVE
+                </button>
+              )}
+              </div>
             </div>
-          </div>
-
-          <div className="flex-1 min-h-0 flex items-center justify-center">
-            <span
-              className="font-black font-mono tabular-nums leading-none select-none text-indigo-300"
-              style={{ fontSize: isTennis ? goldenActive ? goldenPointFontSize(40, 22) : fitScore(String(tennisDisplay1), 'clamp(5rem, min(34vw, 50dvh), 28rem)') : 'clamp(6rem, min(40vw, 56dvh), 32rem)' }}
-            >
-              {isTennis ? <TennisPointText match={match} text={String(tennisDisplay1)} /> : score1}
+  
+            <div className="flex-1 min-h-0 flex items-center justify-center">
+              <span
+                className="font-black font-mono tabular-nums leading-none select-none text-indigo-300"
+                style={{ fontSize: isTennis ? goldenActive ? goldenPointFontSize(40, 22) : fitScore(String(tennisDisplay1), 'clamp(5rem, min(34vw, 50dvh), 28rem)') : 'clamp(6rem, min(40vw, 56dvh), 32rem)' }}
+              >
+                {isTennis ? <TennisPointText match={match} text={String(tennisDisplay1)} /> : score1}
+              </span>
+            </div>
+          </section>
+  
+          {/* Right */}
+          <section
+            className="flex flex-col min-h-0 min-w-0"
+            style={{
+              background: currentServer === 2
+                ? 'linear-gradient(180deg, rgba(190,24,93,0.35) 0%, rgba(2,6,23,1) 55%)'
+                : 'rgba(2,6,23,1)'
+            }}
+          >
+            <div className="relative shrink-0 px-3 pt-3 flex flex-col items-center gap-2 text-center">
+              <p
+                className="w-full font-black text-white leading-[1.05] line-clamp-2 break-words px-1 sm:px-16"
+                style={{ fontSize: scorerNameSize(name2) }}
+              >
+                {name2}
+              </p>
+              <div className="order-first flex justify-center sm:order-none sm:absolute sm:right-2 sm:top-2">
+              {currentServer === 2 ? (
+                <span
+                  className="shrink-0 p-1.5 rounded-xl bg-emerald-500/25 ring-2 ring-emerald-400/70"
+                  title="Serving"
+                >
+                  <ServeRacket active size={36} title="Serving" />
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => handleSetServer(2)}
+                  title="Set this side as server"
+                  className="shrink-0 text-[10px] sm:text-xs font-bold px-2.5 py-1.5 rounded-lg bg-slate-800 text-slate-300 border border-slate-700 active:scale-95"
+                >
+                  SET SERVE
+                </button>
+              )}
+              </div>
+            </div>
+  
+            <div className="flex-1 min-h-0 flex items-center justify-center">
+              <span
+                className="font-black font-mono tabular-nums leading-none select-none text-rose-300"
+                style={{ fontSize: isTennis ? goldenActive ? goldenPointFontSize(40, 22) : fitScore(String(tennisDisplay2), 'clamp(5rem, min(34vw, 50dvh), 28rem)') : 'clamp(6rem, min(40vw, 56dvh), 32rem)' }}
+              >
+                {isTennis ? <TennisPointText match={match} text={String(tennisDisplay2)} /> : score2}
+              </span>
+            </div>
+          </section>
+  
+          <div className="pointer-events-none absolute inset-y-[18%] left-1/2 -translate-x-1/2 flex items-center">
+            <span className="text-slate-600 font-black tracking-[0.3em] text-xs sm:text-base bg-slate-950/70 px-2 py-1 rounded">
+              VS
             </span>
           </div>
-        </section>
-
-        {/* Right */}
-        <section
-          className="flex flex-col min-h-0 min-w-0"
-          style={{
-            background: currentServer === 2
-              ? 'linear-gradient(180deg, rgba(190,24,93,0.35) 0%, rgba(2,6,23,1) 55%)'
-              : 'rgba(2,6,23,1)'
-          }}
-        >
-          <div className="relative shrink-0 px-3 pt-3 flex flex-col items-center gap-2 text-center">
-            <p
-              className="w-full font-black text-white leading-[1.05] line-clamp-2 break-words px-1 sm:px-16"
-              style={{ fontSize: scorerNameSize(name2) }}
-            >
-              {name2}
-            </p>
-            <div className="order-first flex justify-center sm:order-none sm:absolute sm:right-2 sm:top-2">
-            {currentServer === 2 ? (
-              <span
-                className="shrink-0 p-1.5 rounded-xl bg-emerald-500/25 ring-2 ring-emerald-400/70"
-                title="Serving"
-              >
-                <ServeRacket active size={36} title="Serving" />
-              </span>
-            ) : (
-              <button
-                type="button"
-                onClick={() => handleSetServer(2)}
-                title="Set this side as server"
-                className="shrink-0 text-[10px] sm:text-xs font-bold px-2.5 py-1.5 rounded-lg bg-slate-800 text-slate-300 border border-slate-700 active:scale-95"
-              >
-                SET SERVE
-              </button>
-            )}
-            </div>
-          </div>
-
-          <div className="flex-1 min-h-0 flex items-center justify-center">
-            <span
-              className="font-black font-mono tabular-nums leading-none select-none text-rose-300"
-              style={{ fontSize: isTennis ? goldenActive ? goldenPointFontSize(40, 22) : fitScore(String(tennisDisplay2), 'clamp(5rem, min(34vw, 50dvh), 28rem)') : 'clamp(6rem, min(40vw, 56dvh), 32rem)' }}
-            >
-              {isTennis ? <TennisPointText match={match} text={String(tennisDisplay2)} /> : score2}
-            </span>
-          </div>
-        </section>
-
-        <div className="pointer-events-none absolute inset-y-[18%] left-1/2 -translate-x-1/2 flex items-center">
-          <span className="text-slate-600 font-black tracking-[0.3em] text-xs sm:text-base bg-slate-950/70 px-2 py-1 rounded">
-            VS
-          </span>
-        </div>
-      </main>
+        </main>
+      )}
 
       {/* Control dock — compact full-width */}
       <footer
-        className="shrink-0 grid grid-cols-4 gap-2 px-2 sm:px-4 border-t border-slate-800 bg-slate-950"
+        className={`shrink-0 grid grid-cols-4 gap-2 px-2 sm:px-4 border-t border-slate-800 ${isTennis ? 'bg-black/25' : 'bg-slate-950'}`}
         style={{
           paddingTop: '0.5rem',
           paddingBottom: 'max(0.5rem, env(safe-area-inset-bottom))'
@@ -771,7 +813,7 @@ export const ScoreControl: React.FC = () => {
           disabled={scoreButtonsLocked}
           className="rounded-xl text-white font-black active:scale-95 disabled:opacity-35"
           style={{
-            backgroundColor: '#4f46e5',
+            backgroundColor: isTennis ? COURT.plus1 : '#4f46e5',
             fontSize: isTennis ? 'clamp(1.75rem, 5vw, 2.75rem)' : 'clamp(1.25rem, 3.5vw, 2rem)',
             padding: isTennis ? '0.6rem 0' : '0.85rem 0'
           }}
@@ -792,7 +834,7 @@ export const ScoreControl: React.FC = () => {
           disabled={scoreButtonsLocked}
           className="rounded-xl text-white font-black active:scale-95 disabled:opacity-35"
           style={{
-            backgroundColor: '#e11d48',
+            backgroundColor: isTennis ? COURT.plus2 : '#e11d48',
             fontSize: isTennis ? 'clamp(1.75rem, 5vw, 2.75rem)' : 'clamp(1.25rem, 3.5vw, 2rem)',
             padding: isTennis ? '0.6rem 0' : '0.85rem 0'
           }}

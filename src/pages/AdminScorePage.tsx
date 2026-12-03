@@ -36,6 +36,7 @@ import {
   isTennisGoldenPointActive
 } from '../utils/tennisScoring';
 import { TennisPointText } from '../components/TennisPointText';
+import { COURT } from '../utils/tennisCourtTheme';
 import { goldenPointFontSize } from '../utils/tennisScoring';
 import { formatTennisGameLogLine, formatTennisGamesLabel, formatTennisStageLabel } from '../utils/tennisMatchState';
 import {
@@ -519,8 +520,9 @@ export const AdminScorePage: React.FC = () => {
 
   return (
     <div
-      className="bg-slate-950 text-slate-100 font-sans overflow-hidden flex flex-col"
+      className={`${isTennis ? '' : 'bg-slate-950'} text-slate-100 font-sans overflow-hidden flex flex-col`}
       style={{
+        ...(isTennis ? { background: COURT.chrome } : {}),
         position: 'fixed',
         inset: 0,
         width: '100vw',
@@ -530,7 +532,7 @@ export const AdminScorePage: React.FC = () => {
     >
       {/* Brand banner — centered top */}
       <div
-        className="shrink-0 flex flex-col items-center gap-1.5 border-b border-slate-800/80 bg-slate-950 px-3"
+        className={`shrink-0 flex flex-col items-center gap-1.5 border-b border-slate-800/80 px-3 ${isTennis ? '' : 'bg-slate-950'}`}
         style={{
           paddingTop: 'max(0.5rem, env(safe-area-inset-top))',
           paddingBottom: '0.45rem'
@@ -549,7 +551,7 @@ export const AdminScorePage: React.FC = () => {
 
       {/* Status + controls strip */}
       <header
-        className="shrink-0 grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-3 border-b border-slate-800 bg-slate-950"
+        className={`shrink-0 grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-3 border-b border-slate-800 ${isTennis ? '' : 'bg-slate-950'}`}
         style={{
           paddingTop: '0.35rem',
           paddingBottom: '0.35rem',
@@ -652,9 +654,11 @@ export const AdminScorePage: React.FC = () => {
         <section
           className="flex flex-col min-h-0 min-w-0"
           style={{
-            background: currentServer === 1
-              ? 'linear-gradient(180deg, rgba(67,56,202,0.35) 0%, rgba(2,6,23,1) 55%)'
-              : 'rgba(2,6,23,1)',
+            background: isTennis
+              ? currentServer === 1 ? COURT.green.serving : COURT.green.base
+              : currentServer === 1
+                ? 'linear-gradient(180deg, rgba(67,56,202,0.35) 0%, rgba(2,6,23,1) 55%)'
+                : 'rgba(2,6,23,1)',
             borderRight: '1px solid rgba(51,65,85,0.6)'
           }}
         >
@@ -694,8 +698,8 @@ export const AdminScorePage: React.FC = () => {
 
           <div className="flex-1 min-h-0 flex items-center justify-center">
             <span
-              className="font-black font-mono tabular-nums leading-none select-none text-indigo-300"
-              style={{ fontSize: isTennis ? goldenActive ? goldenPointFontSize(20, 11) : 'clamp(2.25rem, min(16vw, 24dvh), 7rem)' : 'clamp(3.25rem, min(22vw, 32dvh), 11rem)' }}
+              className={`font-black font-mono tabular-nums leading-none select-none ${isTennis ? '' : 'text-indigo-300'}`}
+              style={{ ...(isTennis ? { color: COURT.ball } : {}), fontSize: isTennis ? goldenActive ? goldenPointFontSize(20, 11) : 'clamp(2.25rem, min(16vw, 24dvh), 7rem)' : 'clamp(3.25rem, min(22vw, 32dvh), 11rem)' }}
             >
               {isTennis ? <TennisPointText match={match} text={String(tennisDisplay1)} /> : score1}
             </span>
@@ -706,9 +710,11 @@ export const AdminScorePage: React.FC = () => {
         <section
           className="flex flex-col min-h-0 min-w-0"
           style={{
-            background: currentServer === 2
-              ? 'linear-gradient(180deg, rgba(190,24,93,0.35) 0%, rgba(2,6,23,1) 55%)'
-              : 'rgba(2,6,23,1)'
+            background: isTennis
+              ? currentServer === 2 ? COURT.blue.serving : COURT.blue.base
+              : currentServer === 2
+                ? 'linear-gradient(180deg, rgba(190,24,93,0.35) 0%, rgba(2,6,23,1) 55%)'
+                : 'rgba(2,6,23,1)'
           }}
         >
           <div className="shrink-0 px-3 pt-2 flex flex-col gap-1.5">
@@ -747,8 +753,8 @@ export const AdminScorePage: React.FC = () => {
 
           <div className="flex-1 min-h-0 flex items-center justify-center">
             <span
-              className="font-black font-mono tabular-nums leading-none select-none text-rose-300"
-              style={{ fontSize: isTennis ? goldenActive ? goldenPointFontSize(20, 11) : 'clamp(2.25rem, min(16vw, 24dvh), 7rem)' : 'clamp(3.25rem, min(22vw, 32dvh), 11rem)' }}
+              className={`font-black font-mono tabular-nums leading-none select-none ${isTennis ? '' : 'text-rose-300'}`}
+              style={{ ...(isTennis ? { color: COURT.ball } : {}), fontSize: isTennis ? goldenActive ? goldenPointFontSize(20, 11) : 'clamp(2.25rem, min(16vw, 24dvh), 7rem)' : 'clamp(3.25rem, min(22vw, 32dvh), 11rem)' }}
             >
               {isTennis ? <TennisPointText match={match} text={String(tennisDisplay2)} /> : score2}
             </span>
@@ -784,7 +790,7 @@ export const AdminScorePage: React.FC = () => {
           disabled={scoreButtonsLocked}
           className="rounded-xl text-white font-black active:scale-95 disabled:opacity-35"
           style={{
-            backgroundColor: '#4f46e5',
+            backgroundColor: isTennis ? COURT.plus1 : '#4f46e5',
             fontSize: 'clamp(1.05rem, 3vw, 1.65rem)',
             padding: '0.7rem 0'
           }}
@@ -805,7 +811,7 @@ export const AdminScorePage: React.FC = () => {
           disabled={scoreButtonsLocked}
           className="rounded-xl text-white font-black active:scale-95 disabled:opacity-35"
           style={{
-            backgroundColor: '#e11d48',
+            backgroundColor: isTennis ? COURT.plus2 : '#e11d48',
             fontSize: 'clamp(1.05rem, 3vw, 1.65rem)',
             padding: '0.7rem 0'
           }}
