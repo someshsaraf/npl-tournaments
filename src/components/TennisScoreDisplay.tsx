@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import type { MatchState } from '../data/tournamentData';
 import { formatTennisGamesLabel, formatTennisStageLabel } from '../utils/tennisMatchState';
-import { isTennisDeuce, isTennisGoldenPointActive, isTennisTiebreak, tennisDeuceLabel, tennisMatchPoint } from '../utils/tennisScoring';
+import { isTennisDeuce, isTennisGoldenPointActive, isTennisTiebreak, tennisDeuceLabel, tennisGameJustWon, tennisMatchPoint } from '../utils/tennisScoring';
 
 type TennisScoreDisplayProps = {
   match: MatchState;
@@ -32,6 +32,8 @@ export function TennisScoreDisplay({
   const deuce = isTennisDeuce(match) && !golden;
   const matchOver = match.matchWinner === 1 || match.matchWinner === 2;
   const mp = tennisMatchPoint(match);
+  const gameWon = tennisGameJustWon(match);
+  const gameWonName = gameWon ? (gameWon.winner === 1 ? match.player1 || match.teamA : match.player2 || match.teamB) || '' : '';
   const mpLabel =
     mp === 'both' ? 'MATCH POINT · DECIDER' : mp ? `MATCH POINT · ${(mp === 1 ? match.player1 || match.teamA : match.player2 || match.teamB) || ''}` : '';
 
@@ -55,6 +57,15 @@ export function TennisScoreDisplay({
         {statusLine}
       </span>
 
+      {gameWon ? (
+        <span
+          className={`shrink-0 text-xs font-black text-slate-950 px-2.5 py-0.5 rounded-full border ${
+            gameWon.golden ? 'bg-amber-400 border-amber-200' : 'bg-emerald-400 border-emerald-200'
+          }`}
+        >
+          {gameWon.golden ? 'GOLDEN POINT WON' : 'GAME'} · {gameWonName}
+        </span>
+      ) : null}
       {mp ? (
         <span className="shrink-0 text-xs font-black text-white bg-rose-600 border border-rose-300 px-2.5 py-0.5 rounded-full animate-pulse shadow shadow-rose-500/40">
           {mpLabel}

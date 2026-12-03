@@ -32,8 +32,11 @@ import {
   applyTennisSetServer,
   applyTennisSwapSides,
   applyTennisUndoPoint,
-  formatTennisPointLabel
+  formatTennisPointLabel,
+  isTennisGoldenPointActive
 } from '../utils/tennisScoring';
+import { TennisPointText } from '../components/TennisPointText';
+import { goldenPointFontSize } from '../utils/tennisScoring';
 import { formatTennisGameLogLine, formatTennisGamesLabel, formatTennisStageLabel } from '../utils/tennisMatchState';
 import {
   buildCompletedMatch,
@@ -384,6 +387,7 @@ export const AdminScorePage: React.FC = () => {
   const tennisDisplay2 = isTennis
     ? formatTennisPointLabel(match.tennis?.points2 ?? 0, match.tennis?.points1 ?? 0, !!match.tennis?.isTiebreak)
     : String(score2);
+  const goldenActive = isTennis && isTennisGoldenPointActive(match);
   const name1 = match.player1 || match.teamA || 'Side A';
   const name2 = match.player2 || match.teamB || 'Side B';
   const winnerName = isTennis
@@ -691,9 +695,9 @@ export const AdminScorePage: React.FC = () => {
           <div className="flex-1 min-h-0 flex items-center justify-center">
             <span
               className="font-black font-mono tabular-nums leading-none select-none text-indigo-300"
-              style={{ fontSize: isTennis ? 'clamp(2.25rem, min(16vw, 24dvh), 7rem)' : 'clamp(3.25rem, min(22vw, 32dvh), 11rem)' }}
+              style={{ fontSize: isTennis ? goldenActive ? goldenPointFontSize(20, 11) : 'clamp(2.25rem, min(16vw, 24dvh), 7rem)' : 'clamp(3.25rem, min(22vw, 32dvh), 11rem)' }}
             >
-              {isTennis ? tennisDisplay1 : score1}
+              {isTennis ? <TennisPointText match={match} text={String(tennisDisplay1)} /> : score1}
             </span>
           </div>
         </section>
@@ -744,9 +748,9 @@ export const AdminScorePage: React.FC = () => {
           <div className="flex-1 min-h-0 flex items-center justify-center">
             <span
               className="font-black font-mono tabular-nums leading-none select-none text-rose-300"
-              style={{ fontSize: isTennis ? 'clamp(2.25rem, min(16vw, 24dvh), 7rem)' : 'clamp(3.25rem, min(22vw, 32dvh), 11rem)' }}
+              style={{ fontSize: isTennis ? goldenActive ? goldenPointFontSize(20, 11) : 'clamp(2.25rem, min(16vw, 24dvh), 7rem)' : 'clamp(3.25rem, min(22vw, 32dvh), 11rem)' }}
             >
-              {isTennis ? tennisDisplay2 : score2}
+              {isTennis ? <TennisPointText match={match} text={String(tennisDisplay2)} /> : score2}
             </span>
           </div>
         </section>

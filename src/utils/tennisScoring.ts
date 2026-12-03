@@ -387,6 +387,21 @@ export function tennisDeuceLabel(match: MatchState | null | undefined): string {
   return t.rules.goldenDeuce && n > 0 ? `DEUCE #${n} of ${t.rules.goldenDeuce}` : 'DEUCE';
 }
 
+/**
+ * The game that has just finished (the score is back to 0-0 and the next
+ * point hasn't been played yet), so screens can say who won it — and
+ * whether it went to the golden point. Null once play resumes or the match is over.
+ */
+export function tennisGameJustWon(match: MatchState | null | undefined): { winner: 1 | 2; golden: boolean } | null {
+  const t = match?.tennis;
+  if (!match || !t || match.matchWinner === 1 || match.matchWinner === 2) return null;
+  if (t.gameWinner !== 1 && t.gameWinner !== 2) return null;
+  if (t.points1 || t.points2) return null;
+  const last = t.gameLog[t.gameLog.length - 1];
+  if (!last || last.winner !== t.gameWinner) return null;
+  return { winner: t.gameWinner, golden: !!last.golden };
+}
+
 /** True right now if the *next* point is sudden death (the rules' golden deuce). */
 export function isTennisGoldenPointActive(match: MatchState | null | undefined): boolean {
   const t = match?.tennis;
@@ -428,4 +443,9 @@ export function tennisMatchPoint(match: MatchState | null | undefined): 1 | 2 | 
   const a = wins(1);
   const b = wins(2);
   return a && b ? 'both' : a ? 1 : b ? 2 : null;
+}
+
+/** Font size for a half-screen: "GOLDEN" sized by its width, two lines kept within `maxDvh` of the height. */
+export function goldenPointFontSize(vwHalf: number, maxDvh: number): string {
+  return `min(${(vwHalf / (6 * 0.62)).toFixed(2)}vw, ${maxDvh}dvh)`;
 }

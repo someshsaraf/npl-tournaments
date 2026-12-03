@@ -40,8 +40,11 @@ import {
   isTennisGoldenPointActive,
   isTennisTiebreak,
   tennisDeuceLabel,
+  tennisGameJustWon,
   tennisMatchPoint
 } from '../utils/tennisScoring';
+import { TennisPointText } from '../components/TennisPointText';
+import { goldenPointFontSize } from '../utils/tennisScoring';
 import {
   formatTennisGameLogLine,
   formatTennisGamesLabel,
@@ -283,6 +286,8 @@ export const LiveScoreboard: React.FC = () => {
     match.tennis?.points1 ?? 0,
     !!match.tennis?.isTiebreak
   );
+  const goldenActive = isTennis && isTennisGoldenPointActive(match);
+  const gameWon = isTennis ? tennisGameJustWon(match) : null;
   const name1 = match.player1 || match.teamA || 'Side A';
   const name2 = match.player2 || match.teamB || 'Side B';
   const team1 = match.teamA || '';
@@ -394,6 +399,23 @@ export const LiveScoreboard: React.FC = () => {
           {isTennis && showWinnerTakeover && !celebration ? (
             <span className="text-sm sm:text-base md:text-lg font-black uppercase tracking-[0.2em] text-emerald-300">
               Match win
+            </span>
+          ) : isTennis && !showWinnerTakeover && gameWon ? (
+            <span className="flex flex-col items-center gap-0.5">
+              <span
+                className={`font-black uppercase tracking-[0.18em] px-5 py-1.5 rounded-full border-2 shadow-lg ${
+                  gameWon.golden
+                    ? 'text-slate-950 bg-amber-400 border-amber-200 shadow-amber-500/50'
+                    : 'text-slate-950 bg-emerald-400 border-emerald-200 shadow-emerald-500/40'
+                }`}
+                style={{ fontSize: 'clamp(0.9rem, 2.2vw, 1.6rem)' }}
+              >
+                {gameWon.golden ? 'Golden point won' : 'Game'}
+              </span>
+              <span className="text-sm sm:text-base md:text-lg font-black text-white truncate max-w-[40vw]">
+                {gameWon.winner === 1 ? name1 : name2}
+              </span>
+              <span className="text-xs sm:text-sm font-mono font-bold text-amber-300/90">Games {formatTennisGamesLabel(match)}</span>
             </span>
           ) : isTennis && !showWinnerTakeover && tennisMatchPoint(match) ? (
             <span className="flex flex-col items-center gap-0.5">
@@ -685,9 +707,9 @@ export const LiveScoreboard: React.FC = () => {
           <div className="flex-1 min-h-0 flex items-center justify-center overflow-hidden">
             <span
               className="font-black font-mono tabular-nums leading-none select-none text-indigo-300"
-              style={{ fontSize: isTennis ? fitScore(String(tennisDisplay1), 'clamp(5rem, min(34vw, 54dvh), 30rem)') : 'clamp(8rem, min(45vw, 68dvh), 44rem)' }}
+              style={{ fontSize: isTennis ? goldenActive ? goldenPointFontSize(40, 24) : fitScore(String(tennisDisplay1), 'clamp(5rem, min(34vw, 54dvh), 30rem)') : 'clamp(8rem, min(45vw, 68dvh), 44rem)' }}
             >
-              {isTennis ? tennisDisplay1 : score1}
+              {isTennis ? <TennisPointText match={match} text={String(tennisDisplay1)} /> : score1}
             </span>
           </div>
         </section>
@@ -731,9 +753,9 @@ export const LiveScoreboard: React.FC = () => {
           <div className="flex-1 min-h-0 flex items-center justify-center overflow-hidden">
             <span
               className="font-black font-mono tabular-nums leading-none select-none text-rose-300"
-              style={{ fontSize: isTennis ? fitScore(String(tennisDisplay2), 'clamp(5rem, min(34vw, 54dvh), 30rem)') : 'clamp(8rem, min(45vw, 68dvh), 44rem)' }}
+              style={{ fontSize: isTennis ? goldenActive ? goldenPointFontSize(40, 24) : fitScore(String(tennisDisplay2), 'clamp(5rem, min(34vw, 54dvh), 30rem)') : 'clamp(8rem, min(45vw, 68dvh), 44rem)' }}
             >
-              {isTennis ? tennisDisplay2 : score2}
+              {isTennis ? <TennisPointText match={match} text={String(tennisDisplay2)} /> : score2}
             </span>
           </div>
         </section>
