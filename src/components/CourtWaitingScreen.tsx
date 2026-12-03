@@ -1,13 +1,12 @@
-import { Link } from 'react-router-dom';
 import type { Sport } from '../data/tournamentData';
 import { SPORT_LABEL } from '../data/tournamentData';
-import { adminPathForSport, sportCardBySport } from '../data/sports';
+import { sportCardBySport } from '../data/sports';
 
 /**
  * Shown on court screens / scorers for a sport whose live node is still
  * empty, instead of the built-in (badminton) placeholder match.
  */
-export function CourtWaitingScreen({ sport, staff = false }: { sport: Sport; staff?: boolean }) {
+export function CourtWaitingScreen({ sport }: { sport: Sport }) {
   const card = sportCardBySport(sport);
   return (
     <div className="fixed inset-0 bg-slate-950 text-white flex items-center justify-center overflow-hidden">
@@ -20,15 +19,6 @@ export function CourtWaitingScreen({ sport, staff = false }: { sport: Sport; sta
         <h1 className="font-black tracking-tight leading-none" style={{ fontSize: 'clamp(3rem, 9vw, 8rem)' }}>
           Next match soon
         </h1>
-        {staff ? (
-          <p className="text-slate-300">
-            No match loaded.{' '}
-            <Link to={adminPathForSport(sport)} className="text-lime-300 underline font-bold">
-              Start one from the {SPORT_LABEL[sport]} admin
-            </Link>
-            .
-          </p>
-        ) : null}
       </div>
     </div>
   );

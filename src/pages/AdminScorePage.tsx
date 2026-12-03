@@ -519,7 +519,7 @@ export const AdminScorePage: React.FC = () => {
 
   if (sport !== 'badminton' && hasLiveData !== true) {
     // Blank while loading, so the "next match" screen doesn't flash before the score.
-    return hasLiveData === false ? <CourtWaitingScreen sport={sport} staff /> : <div className="fixed inset-0 bg-slate-950" />;
+    return hasLiveData === false ? <CourtWaitingScreen sport={sport} /> : <div className="fixed inset-0 bg-slate-950" />;
   }
 
   return (

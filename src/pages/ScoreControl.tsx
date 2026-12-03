@@ -557,7 +557,7 @@ export const ScoreControl: React.FC = () => {
         />
       );
     }
-    return hasLiveData === false ? <CourtWaitingScreen sport={routeSport} staff /> : <div className="fixed inset-0 bg-slate-950" />;
+    return hasLiveData === false ? <CourtWaitingScreen sport={routeSport} /> : <div className="fixed inset-0 bg-slate-950" />;
   }
 
   return (

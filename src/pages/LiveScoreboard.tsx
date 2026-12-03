@@ -109,10 +109,12 @@ export const LiveScoreboard: React.FC = () => {
 
   const isFinalMatch = isFinalStage(match.stage);
 
+  // Tennis: the victory music plays on the scorer tablet only, not on the court screen.
+  const jingleHere = match.sport !== 'tennis' && !isFinalMatch;
   const { embedSrc: victoryJingleSrc, stopJingle } = useVictoryJingle({
-    seriesOver: hasSeriesWinner(match) && !isFinalMatch,
+    seriesOver: hasSeriesWinner(match) && jingleHere,
     celebrationVisible:
-      Boolean(celebration) && hasSeriesWinner(match) && !isFinalMatch,
+      Boolean(celebration) && hasSeriesWinner(match) && jingleHere,
     matchId: match.currentMatchId,
     onJingleEnded: handleJingleEnded
   });
