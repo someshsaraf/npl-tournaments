@@ -20,6 +20,8 @@ import {
   setCommunityCode,
   setCommunityCodeRequired,
   verifyAdminCode,
+  verifyAdminLinkKey,
+  adminLinkHash,
   verifyCommunityCode
 } from './_lib/accessCode.js';
 
@@ -28,6 +30,7 @@ import {
  *   POST access            { code }  community code → device unlocked; the admin
  *                                    code also works here → staff pass ({ admin: true })
  *   POST admin-login       { code }  admin code → staff pass (+ community access)
+ *   POST admin-link        { key }   key from the private staff link → staff pass
  *   POST logout                      lock this device
  *   GET  me                          { access, admin, codeRequired } — while the community
  *                                    code is switched off, a device without a pass gets one
@@ -107,6 +110,29 @@ async function handleAdminLogin(req: ApiRequest, res: ApiResponse) {
   res.status(200).json({ ok: true });
 }
 
+/** The private staff link: /admin/key#<key> posts the key here. */
+async function handleAdminLink(req: ApiRequest, res: ApiResponse) {
+  if (req.method !== 'POST') return methodNotAllowed(res);
+  if (!adminLinkHash()) {
+    res.status(503).json({ error: 'The staff link is not set up on the server (ADMIN_LINK_HASH).' });
+    return;
+  }
+  const ip = clientIp(req);
+  if (isThrottled('admin', ip)) {
+    res.status(429).json({ error: THROTTLED });
+    return;
+  }
+  const key = (req.body as { key?: unknown } | undefined)?.key;
+  if (!verifyAdminLinkKey(key)) {
+    recordFailure('admin', ip);
+    res.status(401).json({ error: 'This staff link is not valid (it may have been replaced).' });
+    return;
+  }
+  clearFailures('admin', ip);
+  await setAdminSession(res);
+  res.status(200).json({ ok: true });
+}
+
 async function handleLogout(req: ApiRequest, res: ApiResponse) {
   if (req.method !== 'POST') return methodNotAllowed(res);
   clearSessionCookies(res);
@@ -173,6 +199,7 @@ async function handleAdminSetAccessRequired(req: ApiRequest, res: ApiResponse) {
 const ROUTES: Record<string, (req: ApiRequest, res: ApiResponse) => Promise<void>> = {
   access: handleAccess,
   'admin-login': handleAdminLogin,
+  'admin-link': handleAdminLink,
   logout: handleLogout,
   me: handleMe,
   'admin-access-info': handleAdminAccessInfo,

@@ -35,6 +35,11 @@ export function adminLogin(code: string): Promise<{ ok: true }> {
   return postJson('/api/auth/admin-login', { code });
 }
 
+/** Staff unlock with the key from the private staff link (/admin/key#…). */
+export function adminLinkLogin(key: string): Promise<{ ok: true }> {
+  return postJson('/api/auth/admin-link', { key });
+}
+
 /** Lock this device (clears both passes). */
 export async function logout(): Promise<void> {
   await postJson('/api/auth/logout', {});

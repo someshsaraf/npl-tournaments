@@ -14,6 +14,7 @@ import TableTennisPage from './pages/TableTennisPage';
 import AskPage from './pages/AskPage';
 import AboutPage from './pages/AboutPage';
 import AdminLoginPage from './pages/AdminLoginPage';
+import AdminKeyPage from './pages/AdminKeyPage';
 import MatchPhotosPage from './pages/MatchPhotosPage';
 import AdminScorePage from './pages/AdminScorePage';
 import AdminResultsPage from './pages/AdminResultsPage';
@@ -104,6 +105,7 @@ export default function App() {
 
           {/* Staff-only — not in public nav */}
           <Route path="/admin/login" element={<AdminLoginPage />} />
+          <Route path="/admin/key" element={<AdminKeyPage />} />
           <Route element={<RequireAdminAuth />}>
             <Route path="/admin" element={<Navigate to="/admin/sports" replace />} />
             <Route path="/admin/sports" element={<AdminSportsPage />} />

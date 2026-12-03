@@ -13,7 +13,7 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 COPY --from=build /app/dist ./dist
 COPY --from=build /app/dist-server ./dist-server
-COPY scripts/hash-admin-password.mjs ./scripts/
+COPY scripts/hash-admin-password.mjs scripts/admin-link.mjs ./scripts/
 # Organisers' CSVs (e.g. Men/Women per registered player) — see server/registrationCsv.ts.
 COPY seed ./seed
 RUN mkdir -p /data && chown node:node /data

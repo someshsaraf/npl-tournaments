@@ -1,4 +1,4 @@
-import { createHash, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { getStore } from '../../server/store.js';
 import { hashSecret, verifySecret } from './secrets.js';
 
@@ -100,6 +100,25 @@ export function communityCodeInfo(): { source: 'env' | 'custom'; updatedAt: stri
 export function adminCodeHash(): string {
   // ADMIN_PASSWORD_HASH is the pre-access-code name; still accepted.
   return (process.env.ADMIN_CODE_HASH || process.env.ADMIN_PASSWORD_HASH || '').trim();
+}
+
+/**
+ * Staff link (/admin/key#<key>): a long random key whose HMAC (with
+ * AUTH_PEPPER) is ADMIN_LINK_HASH in .env — from
+ * `node scripts/admin-link.mjs --generate`. Unset = the link is off;
+ * a new --generate (or removing the line) revokes the old link.
+ */
+export function adminLinkHash(): string {
+  return (process.env.ADMIN_LINK_HASH || '').trim().toLowerCase();
+}
+
+export function verifyAdminLinkKey(raw: unknown): boolean {
+  const want = adminLinkHash();
+  const pepper = process.env.AUTH_PEPPER?.trim() ?? '';
+  if (!/^[0-9a-f]{64}$/.test(want) || pepper.length < 16) return false;
+  if (typeof raw !== 'string' || raw.length < 32 || raw.length > 200) return false;
+  const got = createHmac('sha256', pepper).update(raw.trim()).digest();
+  return timingSafeEqual(got, Buffer.from(want, 'hex'));
 }
 
 export async function verifyAdminCode(raw: unknown): Promise<boolean> {

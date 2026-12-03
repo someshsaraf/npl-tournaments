@@ -9,6 +9,7 @@
 #   ./deploy/npl backups       list backups
 #   ./deploy/npl restore FILE  restore a backup (current data is kept aside)
 #   ./deploy/npl admin-code    generate a NEW admin code (old one stops working)
+#   ./deploy/npl admin-link    generate a NEW private staff link (old link stops working)
 #   ./deploy/npl import FILE [--download-gallery] [--replace]
 #                              load a Firebase Realtime Database JSON export
 #   ./deploy/npl restart | stop
@@ -141,6 +142,27 @@ case "$cmd" in
     echo "  New admin code:  $code"
     echo
     echo "  Store it in a password manager and give it to staff directly."
+    echo "  It is not saved anywhere on this server (only its hash is)."
+    ;;
+
+  admin-link)
+    # Private staff link (/admin/key#<key>): opens the admin without the code.
+    # Writes only the key's hash into .env; running it again revokes the old link.
+    ensure_data_dir
+    compose build npl >/dev/null
+    out="$(compose run --rm --no-deps -T npl node scripts/admin-link.mjs --generate)"
+    link="$(printf '%s\n' "$out" | grep -o 'https://[^ ]*/admin/key#[^ ]*')"
+    line="$(printf '%s\n' "$out" | grep '^ADMIN_LINK_HASH=')"
+    [ -n "$link" ] && [ -n "$line" ] || { echo "Could not generate a staff link:" >&2; echo "$out" >&2; exit 1; }
+    tmp="$(mktemp)"
+    grep -v '^ADMIN_LINK_HASH=' "$ENV_FILE" > "$tmp" || true
+    printf '%s\n' "$line" >> "$tmp"
+    cat "$tmp" > "$ENV_FILE" && rm -f "$tmp"
+    if compose ps --status running --services 2>/dev/null | grep -qx npl; then compose up -d npl >/dev/null; fi
+    echo
+    echo "  New staff link:  $link"
+    echo
+    echo "  Anyone with this link gets full admin access — share it like a password."
     echo "  It is not saved anywhere on this server (only its hash is)."
     ;;
 
