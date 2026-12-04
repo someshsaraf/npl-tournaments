@@ -4,6 +4,8 @@
  *
  *   node scripts/admin-link.mjs --generate        4 random words + a number
  *   node scripts/admin-link.mjs "your own phrase"  a phrase you choose (4+ words)
+ *   add --umpire to either: the umpire match-desk link instead
+ *     (/umpire/key#…, UMPIRE_LINK_HASH) — start + score matches only
  *
  * Prints the link (https://<SITE_DOMAIN>/admin/key#maple-tiger-river-cloud-42)
  * and the ADMIN_LINK_HASH line for the server .env. A generated phrase is
@@ -50,9 +52,11 @@ if (!pepper || pepper.length < 16) {
   console.error('Set AUTH_PEPPER (16+ chars) in .env or the environment first.');
   process.exit(1);
 }
-const arg = process.argv[2];
+const argv = process.argv.slice(2);
+const umpire = argv.includes('--umpire');
+const arg = argv.find((a) => a !== '--umpire');
 if (!arg) {
-  console.error('Usage: node scripts/admin-link.mjs --generate   |   "your own phrase"');
+  console.error('Usage: node scripts/admin-link.mjs [--umpire] --generate   |   [--umpire] "your own phrase"');
   process.exit(1);
 }
 let key;
@@ -72,5 +76,10 @@ if (arg === '--generate') {
 }
 const hash = createHmac('sha256', pepper).update(key).digest('hex');
 const domain = (process.env.SITE_DOMAIN || '').trim() || '<your-site>';
-console.log(`Staff link (not stored anywhere — keep it in a password manager):\n  https://${domain}/admin/key#${key}\n`);
-console.log(`ADMIN_LINK_HASH=${hash}`);
+if (umpire) {
+  console.log(`Umpire link (not stored anywhere — keep it safe):\n  https://${domain}/umpire/key#${key}\n`);
+  console.log(`UMPIRE_LINK_HASH=${hash}`);
+} else {
+  console.log(`Staff link (not stored anywhere — keep it in a password manager):\n  https://${domain}/admin/key#${key}\n`);
+  console.log(`ADMIN_LINK_HASH=${hash}`);
+}

@@ -11,7 +11,7 @@ import youtubeRecordingsHandler from '../api/youtube-recordings.js';
 import registrationsHandler from '../api/registrations.js';
 import registrationRosterHandler from '../api/registration-roster.js';
 import predictionsHandler from '../api/predictions.js';
-import { getAccessSession, getAdminSession } from '../api/_lib/session.js';
+import { getAccessSession, getAdminSession, getUmpireSession } from '../api/_lib/session.js';
 import { getAccessCodeVersion } from '../api/_lib/accessCode.js';
 import { getStore } from './store.js';
 import { attachRealtime } from './realtime.js';
@@ -135,8 +135,8 @@ const server = createServer(app);
 keepRegistrationStats(getStore());
 keepPredictionTallies(getStore());
 const realtime = attachRealtime(server, getStore(), async (req) => {
-  const [access, admin] = await Promise.all([getAccessSession(req), getAdminSession(req)]);
-  return { uid: access?.sid ?? null, admin: !!admin, version: access?.v };
+  const [access, admin, umpire] = await Promise.all([getAccessSession(req), getAdminSession(req), getUmpireSession(req)]);
+  return { uid: access?.sid ?? null, admin: !!admin, umpire: !!umpire, version: access?.v };
 });
 
 // Changing the community code (Admin → Access) bumps its version: drop the

@@ -9,6 +9,8 @@ import type { Json } from './store.js';
  * - Prediction votes (villa → pick): admins only; residents vote via the API
  *   and see counts at predictionTallies.
  * - Reading anything else needs the community code (or the admin code).
+ * - Umpire pass (private umpire link): read like a resident; write only the
+ *   live match (liveMatches/…, currentMatch) and results (completedMatches/…).
  * - Writes need the admin code, except, for community-code devices:
  *     presence/live/{id}             live viewer count
  *     galleryUploads/{id}            add photos; delete ones this device added
@@ -19,15 +21,19 @@ export interface Principal {
   /** Community-pass device id (random, not a person), when the community code was entered. */
   uid: string | null;
   admin: boolean;
+  /** Umpire pass: start/score matches and save results, nothing else. */
+  umpire?: boolean;
   /** Access-code version the community pass was issued for (see api/_lib/accessCode.ts). */
   version?: number;
 }
 
 /** Has this connection unlocked the site at all? */
 export function hasAccess(who: Principal): boolean {
-  return who.admin || who.uid !== null;
+  return who.admin || !!who.umpire || who.uid !== null;
 }
 
+/** What an umpire pass may change: the match on court and match results. */
+const UMPIRE_WRITABLE_TOP = new Set(['liveMatches', 'currentMatch', 'completedMatches']);
 const PRIVATE_TOP = new Set(['access', 'users', 'usernames', 'emails', 'loginAttempts', 'otps']);
 /** Readable (and writable) by admins only — residents add to it via the server API. */
 const ADMIN_ONLY_TOP = new Set(['registrations', 'predictions']);
@@ -86,6 +92,7 @@ export function checkWrite(who: Principal, segs: string[], before: Json, after: 
   }
 
   if (who.admin) return null;
+  if (who.umpire && UMPIRE_WRITABLE_TOP.has(top)) return null;
 
   if (top === 'galleryUploads' && segs.length === 2) {
     if (!who.uid) return 'Enter the community access code to upload.';

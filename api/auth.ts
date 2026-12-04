@@ -5,8 +5,10 @@ import {
   clearSessionCookies,
   getAccessSession,
   getAdminSession,
+  getUmpireSession,
   setAccessSession,
-  setAdminSession
+  setAdminSession,
+  setUmpireSession
 } from './_lib/session.js';
 import {
   adminCodeHash,
@@ -22,6 +24,8 @@ import {
   verifyAdminCode,
   verifyAdminLinkKey,
   adminLinkHash,
+  verifyUmpireLinkKey,
+  umpireLinkHash,
   verifyCommunityCode
 } from './_lib/accessCode.js';
 
@@ -31,6 +35,7 @@ import {
  *                                    code also works here → staff pass ({ admin: true })
  *   POST admin-login       { code }  admin code → staff pass (+ community access)
  *   POST admin-link        { key }   key from the private staff link → staff pass
+ *   POST umpire-link       { key }   key from the private umpire link → umpire pass
  *   POST logout                      lock this device
  *   GET  me                          { access, admin, codeRequired } — while the community
  *                                    code is switched off, a device without a pass gets one
@@ -133,6 +138,29 @@ async function handleAdminLink(req: ApiRequest, res: ApiResponse) {
   res.status(200).json({ ok: true });
 }
 
+/** The private umpire link: /umpire/key#<key> posts the key here. */
+async function handleUmpireLink(req: ApiRequest, res: ApiResponse) {
+  if (req.method !== 'POST') return methodNotAllowed(res);
+  if (!umpireLinkHash()) {
+    res.status(503).json({ error: 'The umpire link is not set up on the server (UMPIRE_LINK_HASH).' });
+    return;
+  }
+  const ip = clientIp(req);
+  if (isThrottled('admin', ip)) {
+    res.status(429).json({ error: THROTTLED });
+    return;
+  }
+  const key = (req.body as { key?: unknown } | undefined)?.key;
+  if (!verifyUmpireLinkKey(key)) {
+    recordFailure('admin', ip);
+    res.status(401).json({ error: 'This umpire link is not valid (it may have been replaced).' });
+    return;
+  }
+  clearFailures('admin', ip);
+  await setUmpireSession(res);
+  res.status(200).json({ ok: true });
+}
+
 async function handleLogout(req: ApiRequest, res: ApiResponse) {
   if (req.method !== 'POST') return methodNotAllowed(res);
   clearSessionCookies(res);
@@ -141,7 +169,7 @@ async function handleLogout(req: ApiRequest, res: ApiResponse) {
 
 async function handleMe(req: ApiRequest, res: ApiResponse) {
   if (req.method !== 'GET') return methodNotAllowed(res);
-  const [existing, admin] = await Promise.all([getAccessSession(req), getAdminSession(req)]);
+  const [existing, admin, umpire] = await Promise.all([getAccessSession(req), getAdminSession(req), getUmpireSession(req)]);
   const required = communityCodeRequired();
   let access = existing;
   let granted = false;
@@ -155,6 +183,7 @@ async function handleMe(req: ApiRequest, res: ApiResponse) {
   res.status(200).json({
     access: access ? { deviceId: access.sid } : null,
     admin: admin ? { role: 'admin' } : null,
+    umpire: !!umpire,
     codeRequired: required,
     ...(granted ? { granted: true } : {})
   });
@@ -200,6 +229,7 @@ const ROUTES: Record<string, (req: ApiRequest, res: ApiResponse) => Promise<void
   access: handleAccess,
   'admin-login': handleAdminLogin,
   'admin-link': handleAdminLink,
+  'umpire-link': handleUmpireLink,
   logout: handleLogout,
   me: handleMe,
   'admin-access-info': handleAdminAccessInfo,

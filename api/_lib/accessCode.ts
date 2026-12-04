@@ -103,17 +103,21 @@ export function adminCodeHash(): string {
 }
 
 /**
- * Staff link (/admin/key#maple-tiger-river-cloud-42): a word phrase whose HMAC (with
- * AUTH_PEPPER) is ADMIN_LINK_HASH in .env — from
- * `node scripts/admin-link.mjs --generate`. Unset = the link is off;
- * a new --generate (or removing the line) revokes the old link.
+ * Private links — a word phrase whose HMAC (with AUTH_PEPPER) sits in .env,
+ * from `node scripts/admin-link.mjs --generate [--umpire]`:
+ *   ADMIN_LINK_HASH   /admin/key#<phrase>   full staff pass
+ *   UMPIRE_LINK_HASH  /umpire/key#<phrase>  umpire pass (start + score matches only)
+ * Unset = that link is off; generating again revokes the old link.
  */
 export function adminLinkHash(): string {
   return (process.env.ADMIN_LINK_HASH || '').trim().toLowerCase();
 }
 
-export function verifyAdminLinkKey(raw: unknown): boolean {
-  const want = adminLinkHash();
+export function umpireLinkHash(): string {
+  return (process.env.UMPIRE_LINK_HASH || '').trim().toLowerCase();
+}
+
+function verifyLinkKey(raw: unknown, want: string): boolean {
   const pepper = process.env.AUTH_PEPPER?.trim() ?? '';
   if (!/^[0-9a-f]{64}$/.test(want) || pepper.length < 16) return false;
   if (typeof raw !== 'string' || raw.length > 200) return false;
@@ -122,6 +126,14 @@ export function verifyAdminLinkKey(raw: unknown): boolean {
   if (key.length < 16) return false;
   const got = createHmac('sha256', pepper).update(key).digest();
   return timingSafeEqual(got, Buffer.from(want, 'hex'));
+}
+
+export function verifyAdminLinkKey(raw: unknown): boolean {
+  return verifyLinkKey(raw, adminLinkHash());
+}
+
+export function verifyUmpireLinkKey(raw: unknown): boolean {
+  return verifyLinkKey(raw, umpireLinkHash());
 }
 
 export async function verifyAdminCode(raw: unknown): Promise<boolean> {

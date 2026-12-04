@@ -68,17 +68,20 @@ export function LivePanel({
   sport,
   published,
   ctx,
-  live
+  live,
+  umpire = false
 }: {
   sport: Sport;
   published: PublishedTournament | null;
   ctx: TournamentContext | null;
   live: MatchState | null;
+  /** Umpire match desk: just the court, the schedule and ad-hoc start (no screens, stream, ads or result deletion). */
+  umpire?: boolean;
 }) {
   const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);
   const onCourt = isMatchOnCourt(live);
-  const deskPath = `/admin/score?sport=${sport}`;
+  const deskPath = umpire ? `/umpire/score?sport=${sport}` : `/admin/score?sport=${sport}`;
 
   /** `when` = the schedule slot, for a scheduled match; the actual start time is recorded either way. */
   const startMatch = (next: MatchState, when?: { date: string; time: string }) => {
@@ -205,7 +208,7 @@ export function LivePanel({
     giveWalkover(published, ctx, f, walkoverSide, walkoverNote)
       .then((row) => {
         setWalkoverFor(null);
-        setWalkoverMsg({ tone: 'ok', text: `Walkover recorded: ${row.winnerName} gets the win. Reset it under Played matches if it was a mistake.` });
+        setWalkoverMsg({ tone: 'ok', text: `Walkover recorded: ${row.winnerName} gets the win. ${umpire ? 'If it was a mistake, ask an organiser to reset it.' : 'Reset it under Played matches if it was a mistake.'}` });
       })
       .catch((err: unknown) => setWalkoverMsg({ tone: 'error', text: err instanceof Error ? err.message : 'Could not record the walkover.' }))
       .finally(() => setWalkoverBusy(false));
@@ -226,6 +229,7 @@ export function LivePanel({
 
   return (
     <div className="space-y-6">
+      {umpire ? null : (
       <Panel title="Court screens" subtitle={`Open these on the court TV, the streaming PC and the umpire's tablet. They only show ${SPORT_LABEL[sport]}.`}>
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
           {screensFor(sport).map((s) => (
@@ -246,8 +250,9 @@ export function LivePanel({
           ))}
         </div>
       </Panel>
+      )}
 
-      <StreamSettings sport={sport} />
+      {umpire ? null : <StreamSettings sport={sport} />}
 
       <Panel title="On court now">
         {live ? (
@@ -403,7 +408,7 @@ export function LivePanel({
       {published && ctx && played.length > 0 ? (
         <Panel
           title="Played matches"
-          subtitle="Reset deletes a match's result (and clears it from court if it's still showing), so it goes back to the list above and can be started again from 0-0. Pool tables and brackets update straight away."
+          subtitle={umpire ? 'Results recorded so far. To replay one, ask an organiser to reset it.' : "Reset deletes a match's result (and clears it from court if it's still showing), so it goes back to the list above and can be started again from 0-0. Pool tables and brackets update straight away."}
         >
           <ul className="divide-y divide-slate-800">
             {played.map((f) => {
@@ -436,11 +441,13 @@ export function LivePanel({
                     ) : null}
                   </div>
                   </div>
-                  <div className="ml-auto shrink-0">
-                    <ConfirmBtn small onConfirm={() => resetPlayed(f)} confirmLabel="Delete result & allow restart?">
-                      <RotateCcw className="size-3" aria-hidden /> Reset
-                    </ConfirmBtn>
-                  </div>
+                  {umpire ? null : (
+                    <div className="ml-auto shrink-0">
+                      <ConfirmBtn small onConfirm={() => resetPlayed(f)} confirmLabel="Delete result & allow restart?">
+                        <RotateCcw className="size-3" aria-hidden /> Reset
+                      </ConfirmBtn>
+                    </div>
+                  )}
                 </li>
               );
             })}
@@ -450,7 +457,7 @@ export function LivePanel({
       ) : null}
 
       <AdHocMatch sport={sport} published={published} live={live} onStart={startMatch} />
-      <CourtAdsPanel />
+      {umpire ? null : <CourtAdsPanel />}
     </div>
   );
 }

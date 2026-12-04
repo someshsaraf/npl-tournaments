@@ -11,6 +11,8 @@
 #   ./deploy/npl admin-code    generate a NEW admin code (old one stops working)
 #   ./deploy/npl admin-link    generate a NEW private staff link (old link stops working);
 #                              or: admin-link "four words you pick"
+#   ./deploy/npl umpire-link   generate a NEW umpire match-desk link (old one + its umpires signed out);
+#                              or: umpire-link "four words you pick"
 #   ./deploy/npl import FILE [--download-gallery] [--replace]
 #                              load a Firebase Realtime Database JSON export
 #   ./deploy/npl restart | stop
@@ -164,6 +166,27 @@ case "$cmd" in
     echo "  New staff link:  $link"
     echo
     echo "  Anyone with this link gets full admin access — share it like a password."
+    echo "  It is not saved anywhere on this server (only its hash is)."
+    ;;
+
+  umpire-link)
+    # Umpire match-desk link (/umpire/key#<key>): start + score matches only.
+    # Writes only the key's hash into .env; running it again revokes the old link.
+    ensure_data_dir
+    compose build npl >/dev/null
+    out="$(compose run --rm --no-deps -T npl node scripts/admin-link.mjs --umpire "${1:---generate}")"
+    link="$(printf '%s\n' "$out" | grep -o 'https://[^ ]*/umpire/key#[^ ]*')"
+    line="$(printf '%s\n' "$out" | grep '^UMPIRE_LINK_HASH=')"
+    [ -n "$link" ] && [ -n "$line" ] || { echo "Could not generate an umpire link:" >&2; echo "$out" >&2; exit 1; }
+    tmp="$(mktemp)"
+    grep -v '^UMPIRE_LINK_HASH=' "$ENV_FILE" > "$tmp" || true
+    printf '%s\n' "$line" >> "$tmp"
+    cat "$tmp" > "$ENV_FILE" && rm -f "$tmp"
+    if compose ps --status running --services 2>/dev/null | grep -qx npl; then compose up -d npl >/dev/null; fi
+    echo
+    echo "  New umpire link:  $link"
+    echo
+    echo "  Anyone with this link can start and score matches (nothing else)."
     echo "  It is not saved anywhere on this server (only its hash is)."
     ;;
 

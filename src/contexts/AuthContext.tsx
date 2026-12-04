@@ -9,6 +9,8 @@ type AuthContextValue = {
   deviceId: string | null;
   /** Staff pass (admin code). */
   admin: boolean;
+  /** Umpire pass (private umpire link): start + score matches only. */
+  umpire: boolean;
   loading: boolean;
   refresh: () => Promise<void>;
   logout: () => Promise<void>;
@@ -19,6 +21,7 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [deviceId, setDeviceId] = useState<string | null>(null);
   const [admin, setAdmin] = useState(false);
+  const [umpire, setUmpire] = useState(false);
   const [loading, setLoading] = useState(true);
 
   const refresh = useCallback(async () => {
@@ -29,9 +32,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (session.granted) reconnectRealtime();
       setDeviceId(session.access?.deviceId ?? null);
       setAdmin(!!session.admin);
+      setUmpire(!!session.umpire);
     } catch {
       setDeviceId(null);
       setAdmin(false);
+      setUmpire(false);
     } finally {
       setLoading(false);
     }
@@ -51,7 +56,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // The live-data socket carries the pass it was opened with; reopen it
   // whenever the device is unlocked/locked so reads and writes are authorised.
-  const identity = loading ? null : `${deviceId ?? ''}|${admin}`;
+  const identity = loading ? null : `${deviceId ?? ''}|${admin}|${umpire}`;
   const lastIdentity = useRef<string | null>(null);
   useEffect(() => {
     if (identity === null) return;
@@ -63,10 +68,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await logoutRequest();
     setDeviceId(null);
     setAdmin(false);
+    setUmpire(false);
   }, []);
 
   return (
-    <AuthContext.Provider value={{ access: admin || !!deviceId, deviceId, admin, loading, refresh, logout }}>
+    <AuthContext.Provider value={{ access: admin || umpire || !!deviceId, deviceId, admin, umpire, loading, refresh, logout }}>
       {children}
     </AuthContext.Provider>
   );

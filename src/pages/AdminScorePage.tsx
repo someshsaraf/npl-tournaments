@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ref, set, onValue, remove } from '../lib/realtime';
 import { db, liveMatchPath } from '../db';
 import { useRouteSport } from '../hooks/useRouteSport';
@@ -7,7 +7,7 @@ import { CourtWaitingScreen } from '../components/CourtWaitingScreen';
 import { StopMatchDialog } from '../components/StopMatchDialog';
 import { stopMatchWithResult } from '../data/matchEnd';
 import { resetCompletedMatch } from '../data/resetResult';
-import { adminPathForSport } from '../data/sports';
+import { adminPathForSport, sportSlug } from '../data/sports';
 import {
   FIXTURES,
   INITIAL_MATCH,
@@ -66,6 +66,10 @@ import { captureAndPersistScoreSnapshot } from '../utils/scoreSnapshot';
 export const AdminScorePage: React.FC = () => {
   const sport = useRouteSport();
   const navigate = useNavigate();
+  // Opened from the umpire match desk (/umpire/score): every "back" goes there, never to admin pages.
+  const umpireMode = useLocation().pathname.startsWith('/umpire');
+  const homePath = umpireMode ? `/umpire/${sportSlug(sport)}` : `${adminPathForSport(sport)}?tab=live`;
+  const homeLabel = umpireMode ? '← Back to matches' : '← Back to Live';
   const [showStop, setShowStop] = useState(false);
   const [stopBusy, setStopBusy] = useState(false);
   const [stopError, setStopError] = useState<string | null>(null);
@@ -363,7 +367,7 @@ export const AdminScorePage: React.FC = () => {
         }
       }
 
-      navigate(sport === 'badminton' ? '/admin/results' : adminPathForSport(sport));
+      navigate(umpireMode ? homePath : sport === 'badminton' ? '/admin/results' : adminPathForSport(sport));
       return true;
     } catch (err) {
       console.error('Failed to save completed match:', err);
@@ -442,6 +446,15 @@ export const AdminScorePage: React.FC = () => {
           {saveShareLabel}
         </button>
       )}
+      {umpireMode ? (
+        <Link
+          to={homePath}
+          className="rounded-lg border border-lime-400/50 bg-lime-300/15 text-lime-200 text-[10px] sm:text-xs font-bold uppercase tracking-wide px-2.5 py-1.5 hover:bg-lime-300/25"
+        >
+          {homeLabel}
+        </Link>
+      ) : (
+      <>
       <Link
         to="/admin/results"
         className="rounded-lg border border-emerald-500/40 bg-emerald-400/15 text-emerald-200 text-[10px] sm:text-xs font-bold uppercase tracking-wide px-2.5 py-1.5 hover:bg-emerald-400/25"
@@ -454,10 +467,12 @@ export const AdminScorePage: React.FC = () => {
       >
         Admin Schedule
       </Link>
+      </>
+      )}
     </>
   );
 
-  const liveTabPath = `${adminPathForSport(sport)}?tab=live`;
+  const liveTabPath = homePath;
   const matchId = typeof match.currentMatchId === 'string' ? match.currentMatchId.trim() : '';
   const games1 = isTennis ? (match.tennis?.gamesWon1 ?? 0) : match.bestOf === 3 ? match.gamesWon1 : (match.score1 ?? 0);
   const games2 = isTennis ? (match.tennis?.gamesWon2 ?? 0) : match.bestOf === 3 ? match.gamesWon2 : (match.score2 ?? 0);
@@ -539,10 +554,10 @@ export const AdminScorePage: React.FC = () => {
         </button>
       )}
       <Link
-        to={adminPathForSport(sport)}
+        to={umpireMode ? homePath : adminPathForSport(sport)}
         className="text-[10px] sm:text-xs font-black px-2.5 py-1.5 rounded-lg bg-slate-800 text-amber-300 border border-amber-500/40 active:scale-95"
       >
-        Admin
+        {umpireMode ? 'Matches' : 'Admin'}
       </Link>
       {!isTennis && speechSupported && (
         <button
@@ -591,6 +606,20 @@ export const AdminScorePage: React.FC = () => {
 
   if (sport !== 'badminton' && hasLiveData !== true) {
     // Blank while loading, so the "next match" screen doesn't flash before the score.
+    if (hasLiveData === false && umpireMode) {
+      return (
+        <>
+          <CourtWaitingScreen sport={sport} />
+          <Link
+            to={homePath}
+            className="fixed left-1/2 -translate-x-1/2 z-50 rounded-full bg-lime-300 px-5 py-2.5 text-sm font-black text-slate-950 shadow-lg"
+            style={{ bottom: 'max(1.25rem, env(safe-area-inset-bottom))' }}
+          >
+            {homeLabel}
+          </Link>
+        </>
+      );
+    }
     return hasLiveData === false ? <CourtWaitingScreen sport={sport} /> : <div className="fixed inset-0 bg-slate-950" />;
   }
 
@@ -614,7 +643,7 @@ export const AdminScorePage: React.FC = () => {
           paddingBottom: '0.45rem'
         }}
       >
-        <BrandBanner size="sm" subtitle="Admin scoring" />
+        <BrandBanner size="sm" subtitle={umpireMode ? 'Umpire scoring' : 'Admin scoring'} />
         {seriesOver ? (
           <nav
             className="flex flex-wrap items-center justify-center gap-1.5"
@@ -966,7 +995,7 @@ export const AdminScorePage: React.FC = () => {
             }
           }}
           waitForNextMatch={hasSeriesWinner(match)}
-          backLink={hasSeriesWinner(match) ? { to: `${adminPathForSport(sport)}?tab=live`, label: '← Back to Live' } : undefined}
+          backLink={hasSeriesWinner(match) ? { to: homePath, label: homeLabel } : undefined}
           onSave={hasSeriesWinner(match) ? handleConfirmSave : undefined}
           isSaving={isSavingResult}
           alreadySaved={resultSaved}

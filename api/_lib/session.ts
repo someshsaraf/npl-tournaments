@@ -16,10 +16,13 @@ import { getAccessCodeVersion } from './accessCode.js';
 const ACCESS_COOKIE = 'rnw_access';
 /** Staff pass (admin code). Also grants community access. */
 const ADMIN_COOKIE = 'rnw_admin_session';
+/** Umpire pass (private umpire link): start + score matches only. Also grants viewing. */
+const UMPIRE_COOKIE = 'rnw_umpire_session';
 /** Old per-resident account cookie — only ever cleared now. */
 const LEGACY_USER_COOKIE = 'rnw_session';
 const ACCESS_TTL_SECONDS = 60 * 60 * 24 * 180; // court TVs stay unlocked for a season
 const ADMIN_TTL_SECONDS = 60 * 60 * 24 * 30;
+const UMPIRE_TTL_SECONDS = 60 * 60 * 24 * 30;
 
 export type AccessSessionPayload = {
   role: 'community';
@@ -32,6 +35,17 @@ export type AccessSessionPayload = {
 export type AdminSessionPayload = {
   role: 'admin';
 };
+
+export type UmpireSessionPayload = {
+  role: 'umpire';
+  /** Start of UMPIRE_LINK_HASH at login — a new umpire link signs old passes out. */
+  k: string;
+};
+
+/** Ties umpire passes to the current umpire link. */
+function umpireLinkTag(): string {
+  return (process.env.UMPIRE_LINK_HASH || '').trim().toLowerCase().slice(0, 12);
+}
 
 function getJwtSecret(): Uint8Array {
   const secret = process.env.AUTH_JWT_SECRET;
@@ -109,6 +123,11 @@ export async function setAdminSession(res: ApiResponse): Promise<void> {
   setCookie(res, ADMIN_COOKIE, await sign(payload, ADMIN_TTL_SECONDS), ADMIN_TTL_SECONDS);
 }
 
+export async function setUmpireSession(res: ApiResponse): Promise<void> {
+  const payload: UmpireSessionPayload = { role: 'umpire', k: umpireLinkTag() };
+  setCookie(res, UMPIRE_COOKIE, await sign(payload, UMPIRE_TTL_SECONDS), UMPIRE_TTL_SECONDS);
+}
+
 /** Drop just the staff pass (e.g. a staff device switching to the community code). */
 export function clearAdminSession(res: ApiResponse): void {
   setCookie(res, ADMIN_COOKIE, '', 0);
@@ -117,6 +136,7 @@ export function clearAdminSession(res: ApiResponse): void {
 export function clearSessionCookies(res: ApiResponse): void {
   setCookie(res, ACCESS_COOKIE, '', 0);
   setCookie(res, ADMIN_COOKIE, '', 0);
+  setCookie(res, UMPIRE_COOKIE, '', 0);
   setCookie(res, LEGACY_USER_COOKIE, '', 0);
 }
 
@@ -134,4 +154,13 @@ export async function getAdminSession(req: HasHeaders): Promise<AdminSessionPayl
   if (!token) return null;
   const payload = await verify<AdminSessionPayload>(token);
   return payload && payload.role === 'admin' ? payload : null;
+}
+
+/** Valid umpire pass for the current umpire link, or null. */
+export async function getUmpireSession(req: HasHeaders): Promise<UmpireSessionPayload | null> {
+  const token = parseCookies(req)[UMPIRE_COOKIE];
+  if (!token) return null;
+  const payload = await verify<UmpireSessionPayload>(token);
+  const tag = umpireLinkTag();
+  return payload && payload.role === 'umpire' && tag && payload.k === tag ? payload : null;
 }

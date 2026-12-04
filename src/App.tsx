@@ -15,6 +15,8 @@ import AskPage from './pages/AskPage';
 import AboutPage from './pages/AboutPage';
 import AdminLoginPage from './pages/AdminLoginPage';
 import AdminKeyPage from './pages/AdminKeyPage';
+import UmpireDeskPage from './pages/UmpireDeskPage';
+import { RequireUmpireAuth } from './components/RequireUmpireAuth';
 import MatchPhotosPage from './pages/MatchPhotosPage';
 import AdminScorePage from './pages/AdminScorePage';
 import AdminResultsPage from './pages/AdminResultsPage';
@@ -106,6 +108,13 @@ export default function App() {
           {/* Staff-only — not in public nav */}
           <Route path="/admin/login" element={<AdminLoginPage />} />
           <Route path="/admin/key" element={<AdminKeyPage />} />
+          {/* Umpire match desk — private umpire link (or staff): start + score matches only. */}
+          <Route path="/umpire/key" element={<AdminKeyPage kind="umpire" />} />
+          <Route element={<RequireUmpireAuth />}>
+            <Route path="/umpire" element={<UmpireDeskPage />} />
+            <Route path="/umpire/score" element={<AdminScorePage />} />
+            <Route path="/umpire/:sport" element={<UmpireDeskPage />} />
+          </Route>
           <Route element={<RequireAdminAuth />}>
             <Route path="/admin" element={<Navigate to="/admin/sports" replace />} />
             <Route path="/admin/sports" element={<AdminSportsPage />} />

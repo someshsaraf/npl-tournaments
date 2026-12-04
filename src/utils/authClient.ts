@@ -8,6 +8,8 @@ export type SessionInfo = {
   /** Set once this device has entered the community code. `deviceId` is random — not a person. */
   access: { deviceId: string } | null;
   admin: { role: 'admin' } | null;
+  /** Umpire pass (private umpire link): start + score matches only. */
+  umpire?: boolean;
   /** Staff switched the community code off: a pass was handed out on this request. */
   granted?: boolean;
 };
@@ -40,7 +42,12 @@ export function adminLinkLogin(key: string): Promise<{ ok: true }> {
   return postJson('/api/auth/admin-link', { key });
 }
 
-/** Lock this device (clears both passes). */
+/** Umpire unlock with the key from the private umpire link (/umpire/key#…). */
+export function umpireLinkLogin(key: string): Promise<{ ok: true }> {
+  return postJson('/api/auth/umpire-link', { key });
+}
+
+/** Lock this device (clears every pass). */
 export async function logout(): Promise<void> {
   await postJson('/api/auth/logout', {});
 }
@@ -49,7 +56,7 @@ export async function fetchSession(): Promise<SessionInfo> {
   const res = await fetch('/api/auth/me');
   if (!res.ok) return { access: null, admin: null };
   const data = (await res.json()) as Partial<SessionInfo>;
-  return { access: data.access ?? null, admin: data.admin ?? null, granted: data.granted === true };
+  return { access: data.access ?? null, admin: data.admin ?? null, umpire: data.umpire === true, granted: data.granted === true };
 }
 
 export type AccessCodeInfo = { source: 'env' | 'custom'; updatedAt: string | null; configured: boolean; required: boolean };
